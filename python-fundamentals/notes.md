@@ -2828,3 +2828,500 @@ WHERE id = 5;
 
 Begin ORM integration by selecting and configuring the ORM for the Expense API, then create the first ORM model.
 
+
+
+# Day 26: Completing SQLAlchemy ORM Integration
+
+## Learning Goals
+
+- Integrate SQLAlchemy ORM into the existing FastAPI Expense Management API.
+- Configure the Engine, declarative Base, ORM model, Session factory, and FastAPI database dependency.
+- Migrate all Expense CRUD endpoints from direct Psycopg SQL operations to SQLAlchemy ORM.
+- Verify endpoint behaviour using the test database and automated tests.
+- Remove obsolete direct-SQL modules from the active application after the migration.
+
+## 1. SQLAlchemy Engine and Environment Configuration
+
+Configured SQLAlchemy to connect to the local PostgreSQL database using the Psycopg 3 driver.
+
+The database configuration is loaded from `.env` using `python-dotenv` and `os.getenv()`.
+
+```python
+import os
+from dotenv import load_dotenv
+from sqlalchemy import create_engine
+
+load_dotenv()
+
+DB_HOST = os.getenv("DB_HOST")
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_NAME = os.getenv("DB_NAME")
+DB_PORT = os.getenv("DB_PORT")
+
+DATABASE_URL = (
+    f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}"
+    f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+)
+
+engine = create_engine(DATABASE_URL)
+```
+
+Key concepts:
+
+- `create_engine()` creates a SQLAlchemy Engine.
+- The Engine is SQLAlchemy's central interface for database connectivity and connection pooling.
+- Creating the Engine does not immediately establish a database connection; a connection is generally opened when database work is performed.
+- `postgresql+psycopg` identifies PostgreSQL as the database and Psycopg 3 as the driver.
+- Credentials are read from environment variables instead of being hardcoded in the source file.
+- The `.env` file must remain excluded from Git.
+
+## 2. Declarative Base and Expense ORM Model
+
+Created a declarative Base:
+
+```python
+from sqlalchemy.orm import DeclarativeBase
+
+class Base(DeclarativeBase):
+    pass
+```
+
+Mapped the existing PostgreSQL `expenses` table to a Python class:
+
+```python
+from decimal import Decimal
+from sqlalchemy import Numeric, Text
+from sqlalchemy.orm import Mapped, mapped_column
+from database.base import Base
+
+class Expense(Base):
+    __tablename__ = "expenses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Numeric)
+    category: Mapped[str] = mapped_column(Text)
+```
+
+Mapping concepts:
+
+| Python / SQLAlchemy | Database |
+|---|---|
+| `Expense` class | `expenses` table |
+| An `Expense` instance | One row |
+| `id`, `title`, `amount`, `category` attributes | Table columns |
+| `__tablename__` | Name of the mapped table |
+
+Additional points:
+
+- `Mapped[...]` provides the mapped Python type annotation.
+- `mapped_column()` configures a mapped column.
+- `Numeric` is used for the amount column, with `Decimal` as the Python type.
+- The model maps to the existing table; defining the class alone does not create or migrate the database table.
+
+## 3. Session Factory
+
+Configured a reusable Session factory bound to the Engine:
+
+```python
+from sqlalchemy.orm import sessionmaker
+from database.engine import engine
+
+SessionLocal = sessionmaker(bind=engine)
+```
+
+A Session is created by calling the factory:
+
+```python
+db = SessionLocal()
+```
+
+Responsibilities:
+
+- The Engine manages database connectivity.
+- The Session is the ORM interface used to execute ORM operations and manage a unit of work.
+- `sessionmaker()` creates a configurable factory for Session instances.
+- A Session should be used for one request/unit of work rather than shared globally across API requests.
+- A Session must be closed after use.
+
+## 4. FastAPI Database Dependency
+
+Created a dependency that provides a Session to a route and closes it during cleanup:
+
+```python
+from database.session import SessionLocal
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+```
+
+How it works:
+
+1. FastAPI calls the dependency when a route requests `Depends(get_db)`.
+2. The dependency creates a Session.
+3. `yield db` provides that Session to the route.
+4. After request handling, FastAPI resumes the dependency.
+5. The `finally` block closes the Session.
+
+This provides a separate request-scoped Session rather than sharing one global Session.
+
+## 5. Pydantic Response Serialization from ORM Objects
+
+Configured the response model to read values from object attributes:
+
+```python
+from pydantic import BaseModel, ConfigDict
+
+class ExpenseResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    amount: float
+    category: str
+```
+
+`from_attributes=True` tells Pydantic that it can populate the response model by reading attributes from an object, rather than requiring a dictionary.
+
+This is useful when a route returns a SQLAlchemy `Expense` instance.
+
+## 6. ORM SELECT Queries
+
+### Retrieve all expenses
+
+```python
+from sqlalchemy import select
+
+@app.get("/expenses", response_model=list[ExpenseResponse])
+def get_expenses(db: Session = Depends(get_db)):
+    expense_list = db.scalars(select(Expense)).all()
+    return expense_list
+```
+
+Mental model:
+
+1. `select(Expense)` constructs a SELECT statement for Expense entities.
+2. `db.scalars(...)` executes the statement through the Session and provides the selected ORM entities.
+3. `.all()` collects the remaining results into a Python list.
+4. If no records match, `.all()` returns an empty list (`[]`).
+
+### Retrieve one expense by primary key
+
+```python
+@app.get("/expenses/{expense_id}", response_model=ExpenseResponse)
+def get_expense(expense_id: int, db: Session = Depends(get_db)):
+    expense = db.scalar(
+        select(Expense).where(Expense.id == expense_id)
+    )
+
+    if expense is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expense not found"
+        )
+
+    return expense
+```
+
+Key concepts:
+
+- `where()` adds a filter to the SELECT statement.
+- `Expense.id == expense_id` compares the mapped column with the path parameter.
+- `db.scalar(...)` returns one scalar result, or `None` when no row matches.
+- The path parameter is dynamic; the code does not hardcode a particular expense ID.
+
+Also practised `db.get(Expense, expense_id)` to retrieve an ORM object by its primary key.
+
+### `scalar()` vs. `scalars()`
+
+- `db.scalar(...)` is used when one scalar result is expected.
+- `db.scalars(...)` provides a sequence of scalar results, which can be collected using `.all()`.
+
+## 7. Creating an Expense
+
+```python
+@app.post(
+    "/expenses",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ExpenseResponse
+)
+def create_exp(expense: ExpenseCreate, db: Session = Depends(get_db)):
+    new_expense = Expense(**expense.model_dump())
+    db.add(new_expense)
+    db.commit()
+    return new_expense
+```
+
+Concepts practised:
+
+- `expense.model_dump()` produces a dictionary containing the validated request fields.
+- `**` unpacks dictionary key-value pairs as keyword arguments.
+- `Expense(**expense.model_dump())` constructs an ORM instance.
+- `db.add()` adds the new instance to the Session; it does not by itself commit the row.
+- `db.commit()` flushes pending changes and commits the transaction.
+- The database generates the primary key, which SQLAlchemy makes available on the ORM instance after the flush/commit.
+
+Important distinction:
+
+- Creating a Python ORM object is not the same as inserting a database row.
+- Adding an object to a Session is not the same as committing a transaction.
+- `db.add()` does not return the generated ID; the ID is available on the object after persistence.
+
+## 8. Replacing an Expense with PUT
+
+```python
+@app.put("/expenses/{expense_id}", response_model=ExpenseResponse)
+def edit_expense(
+    expense_id: int,
+    exp: ExpenseCreate,
+    db: Session = Depends(get_db)
+):
+    expense = db.get(Expense, expense_id)
+
+    if not expense:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"expense not found for {expense_id}"
+        )
+
+    expense.title = exp.title
+    expense.amount = exp.amount
+    expense.category = exp.category
+
+    db.commit()
+    return expense
+```
+
+Concepts practised:
+
+- `db.get(Expense, expense_id)` retrieves the row by primary key.
+- If the record does not exist, the route returns `404 Not Found`.
+- The existing ORM object's attributes are changed.
+- SQLAlchemy tracks changes to ORM objects associated with the Session.
+- `db.commit()` persists those changes.
+- No extra `db.add()` is needed when modifying an object already loaded in the same Session.
+
+The PUT request uses `ExpenseCreate`, so all required editable fields must be supplied.
+
+## 9. Partially Updating an Expense with PATCH
+
+The update model supports optional fields and rejects explicit null values using validation.
+
+```python
+class ExpenseUpdate(BaseModel):
+    title: str | None = None
+    amount: float | None = Field(default=None, gt=0)
+    category: str | None = None
+
+    @field_validator("title", "amount", "category", mode="before")
+    @classmethod
+    def reject_null(cls, value):
+        if value is None:
+            raise ValueError("Field cannot be null")
+        return value
+```
+
+The model also validates and normalizes the supplied title, amount, and category.
+
+PATCH route:
+
+```python
+@app.patch("/expenses/{expense_id}", response_model=ExpenseResponse)
+def update_exp(
+    exp: ExpenseUpdate,
+    expense_id: int,
+    db: Session = Depends(get_db)
+):
+    expense = db.get(Expense, expense_id)
+
+    if not expense:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"expense not found for {expense_id}"
+        )
+
+    patched_exp = exp.model_dump(exclude_unset=True)
+
+    if not patched_exp:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide at least 1 field to update"
+        )
+
+    for attribute in patched_exp:
+        setattr(expense, attribute, patched_exp[attribute])
+
+    db.commit()
+    return expense
+```
+
+Concepts practised:
+
+- `model_dump(exclude_unset=True)` includes only fields supplied by the client.
+- An empty dictionary means the client did not provide any fields to update.
+- `setattr(object, attribute_name, value)` dynamically assigns an object's attribute.
+- SQLAlchemy tracks the changed attributes on the loaded ORM instance.
+- `db.commit()` persists the partial update.
+- The loop over dictionary keys with `setattr(expense, attribute, patched_exp[attribute])` is valid Python. Iterating over `.items()` would be an alternative, not a required correction.
+
+Expected error handling:
+
+- Missing expense ID: `404 Not Found`.
+- Empty PATCH body: `400 Bad Request`.
+- Invalid request data, including invalid amount/title/category or explicit null: `422 Unprocessable Content`.
+- Successful PATCH: `200 OK`.
+
+## 10. Deleting an Expense
+
+```python
+@app.delete(
+    "/expenses/{expense_id}",
+    status_code=status.HTTP_204_NO_CONTENT
+)
+def delete_expense(expense_id: int, db: Session = Depends(get_db)):
+    expense = db.get(Expense, expense_id)
+
+    if not expense:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"expense not found for {expense_id}"
+        )
+
+    db.delete(expense)
+    db.commit()
+```
+
+Concepts practised:
+
+- `db.get()` retrieves the expense by primary key.
+- A missing record produces `404 Not Found`.
+- `db.delete(expense)` marks the ORM object for deletion in the Session.
+- `db.commit()` flushes and commits the deletion.
+- A successful deletion returns `204 No Content`.
+
+Verified behaviour:
+
+- Deleting an existing expense returns `204`.
+- Deleting the same ID again returns `404`.
+- Retrieving the deleted ID returns `404`.
+- A non-integer path parameter is rejected with `422`.
+
+## 11. Test Database and Dependency Overrides
+
+The API tests use a separate PostgreSQL test database and a dedicated SQLAlchemy Session factory.
+
+The test fixture overrides the application's database dependency:
+
+```python
+@pytest.fixture(autouse=True)
+def override_dependencies():
+    app.dependency_overrides[get_db] = get_test_db
+    yield
+    app.dependency_overrides.clear()
+```
+
+The test data fixture creates ORM objects using `TestSessionLocal`, commits them, and provides their generated IDs to the test. Its teardown retrieves and deletes those records, commits cleanup, and closes the Session.
+
+Important concepts:
+
+- `app.dependency_overrides` allows tests to replace a FastAPI dependency.
+- The test routes therefore use the test database rather than the development database.
+- `TestSessionLocal` creates Sessions bound to the test database Engine.
+- `yield` separates fixture setup from teardown.
+- `finally` ensures cleanup and Session closure are attempted even if a test fails.
+- Tests should not rely on or modify development records.
+
+The POST test also uses a separate cleanup Session to remove the record created by the API request.
+
+## 12. Removing the Obsolete Direct-SQL Modules
+
+After migrating all active Expense endpoints to SQLAlchemy ORM, the old direct-SQL modules were no longer used by the application.
+
+Removed from the active `database/` package:
+
+- `connection.py`
+- `operations.py`
+
+The old Psycopg implementation remains in the learning notes as a reference to the direct-SQL approach practised earlier.
+
+The active database package now contains:
+
+```text
+database/
+├── __init__.py
+├── base.py
+├── dependencies.py
+├── engine.py
+├── models.py
+└── session.py
+```
+
+Also renamed the dependency module from `dependancies.py` to `dependencies.py` and updated imports.
+
+This avoids keeping two competing database implementations in the active application.
+
+## 13. Final Automated Test Results
+
+Ran the complete test suite:
+
+```powershell
+pytest -v
+```
+
+Environment and result:
+
+```text
+platform win32 -- Python 3.12.6
+pytest-9.2.0
+
+collected 14 items
+
+14 passed in 1.15s
+```
+
+No warnings were reported.
+
+The 14 passing tests include:
+
+- GET all expenses.
+- GET expense by ID and missing-ID behaviour.
+- Successful POST.
+- POST validation failures for amount, title, and category.
+- Successful DELETE, repeated DELETE returning 404, and invalid path parameter.
+- Successful PATCH.
+- Empty PATCH body returning 400.
+- PATCH for a missing ID returning 404.
+- PATCH with an invalid path parameter.
+- Expense validation model tests.
+
+PUT was also manually verified during the ORM migration. The displayed final automated suite does not include a dedicated PUT API test, so adding one is a useful future test-coverage improvement.
+
+## 14. Day 26 Key Takeaways
+
+- The Engine manages database connectivity; the Session manages ORM operations and a unit of work.
+- A request-scoped Session should be closed after request handling.
+- `select()` constructs a query; the Session executes it.
+- `db.scalars(...).all()` retrieves multiple ORM entities.
+- `db.scalar(...)` retrieves one scalar result or `None`.
+- `db.get(Model, primary_key)` retrieves an object by primary key.
+- `from_attributes=True` lets Pydantic serialize values from ORM object attributes.
+- `db.add()` associates a new object with the Session.
+- SQLAlchemy tracks attribute changes on ORM objects loaded in the Session.
+- `db.delete()` marks an ORM object for deletion.
+- `db.commit()` flushes pending changes and commits the transaction.
+- `model_dump(exclude_unset=True)` supports partial updates.
+- A separate test database and dependency override keep API tests isolated.
+- The old Psycopg CRUD modules were removed from the active package after the ORM migration.
+
+## Day 26 Completion Status
+
+**Completed:** All six Expense API operations are implemented using SQLAlchemy ORM. The full automated test suite passes: **14 passed in 1.15 seconds, with no warnings**.
+
+## Next Session
+
+Review the completed ORM implementation and strengthen test coverage for endpoint scenarios currently verified only manually, particularly PUT and additional PATCH validation cases. Then continue with the next SQLAlchemy/database topic, one concept at a time.

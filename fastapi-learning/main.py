@@ -1,6 +1,9 @@
-from fastapi import FastAPI,status,HTTPException
-from pydantic import BaseModel, Field, field_validator
-from database import (get_all_expenses, get_expense_by_id, create_expense,update_expense,patch_expense,delete_expense as delete_expense_db)
+from fastapi import FastAPI,status,HTTPException,Depends
+from pydantic import BaseModel, Field, field_validator, ConfigDict
+from database.dependencies import get_db
+from sqlalchemy.orm import Session
+from sqlalchemy import select
+from database.models import Expense
 
 class ExpenseCreate(BaseModel):
     title:str
@@ -36,6 +39,7 @@ class ExpenseCreate(BaseModel):
         return value
 
 class ExpenseResponse(BaseModel):
+    model_config = ConfigDict(from_attributes = True)
     id:int
     title:str
     amount:float
@@ -79,62 +83,76 @@ class ExpenseUpdate(BaseModel):
 app = FastAPI()
 
 @app.post("/expenses",status_code=status.HTTP_201_CREATED,response_model=ExpenseResponse)
-def create_exp(expense:ExpenseCreate):
-    expense_id = create_expense(expense.title,expense.amount,expense.category)
-    expense_details = get_expense_by_id(expense_id)
-    return expense_details
+def create_exp(expense:ExpenseCreate, db:Session = Depends(get_db)):
+    new_expense = Expense(**expense.model_dump())
+    db.add(new_expense)
+    db.commit()
+    return new_expense
+    
 
 @app.get("/expenses",response_model=list[ExpenseResponse])
-def get_expenses():
-    expense_list = get_all_expenses()
+def get_expenses(db:Session = Depends(get_db)):
+    expense_list = db.scalars(
+    select(Expense).order_by(Expense.id)).all()
     return expense_list
 
 @app.get("/expenses/{expense_id}",response_model=ExpenseResponse)
-def get_expense(expense_id:int):
-    expense = get_expense_by_id(expense_id)
-    if expense is not None:
-        return expense
-    raise HTTPException(
+def get_expense(expense_id:int, db:Session = Depends(get_db)):
+    expense = db.scalar(select(Expense).where(Expense.id == expense_id))
+    if expense is None: 
+        raise HTTPException(
         status_code= status.HTTP_404_NOT_FOUND,
         detail="Expense not found"
-    )
+        )
+    return expense
+    
 
 @app.put("/expenses/{expense_id}",response_model=ExpenseResponse)
-def edit_expense(expense_id:int,exp:ExpenseCreate):
-    is_updated = update_expense(expense_id,exp.title,exp.amount,exp.category)
-    if is_updated:
-        updated_expense = get_expense_by_id(expense_id)
-        return updated_expense
-    raise HTTPException(
+def edit_expense(expense_id:int,exp:ExpenseCreate,db:Session=Depends(get_db)):
+    expense = db.get(Expense,expense_id)
+    if not expense:
+        raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
         detail=f"expense not found for {expense_id}"
-    )
+        )
+    expense.title = exp.title
+    expense.amount = exp.amount
+    expense.category = exp.category
+    
+    db.commit()
+    return expense
+    
     
 @app.patch("/expenses/{expense_id}",response_model=ExpenseResponse)
-def update_exp(exp:ExpenseUpdate,expense_id:int):
+def update_exp(exp:ExpenseUpdate,expense_id:int, db:Session = Depends(get_db)):
+    expense = db.get(Expense, expense_id)
+    if not expense:
+        raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"expense not found for {expense_id}"
+        )
     patched_exp = exp.model_dump(exclude_unset=True)
     if not patched_exp:
         raise HTTPException(
             status_code = status.HTTP_400_BAD_REQUEST,
             detail = "Please provide at least 1 field to update"
         )
-    is_patched = patch_expense(expense_id,patched_exp)
-    if is_patched:
-        updated_expense = get_expense_by_id(expense_id)
-        return updated_expense
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail=f"expense not found for {expense_id}"
-    )
+    for attribute in patched_exp:
+        setattr(expense, attribute, patched_exp[attribute])
+    db.commit()
+    return expense
+    
 
 @app.delete("/expenses/{expense_id}",status_code=status.HTTP_204_NO_CONTENT)
-def delete_expense(expense_id:int):
-    is_deleted = delete_expense_db(expense_id)
-    if not is_deleted:
+def delete_expense(expense_id:int, db:Session = Depends(get_db)):
+    expense = db.get(Expense, expense_id)
+    if not expense:
         raise HTTPException(
             status_code = status.HTTP_404_NOT_FOUND,
             detail=f"expense not found for {expense_id}"
         )
+    db.delete(expense)
+    db.commit()
 
 @app.get("/")
 def home():

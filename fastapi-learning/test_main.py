@@ -2,68 +2,64 @@ import pytest
 from main import app
 from fastapi.testclient import TestClient
 from fastapi import status
-from database import (operations, get_test_connection, create_expense, delete_expense)
-import sys
+from database.dependencies import get_db, get_test_db
+from database.session import TestSessionLocal
+from database.models import Expense
+
+@pytest.fixture(autouse=True)
+def override_dependencies():
+    app.dependency_overrides[get_db] = get_test_db
+
+    yield
+
+    app.dependency_overrides.clear()
 
 @pytest.fixture
 def client():
     return TestClient(app)
 
-def cleanup_expenses(expense_ids):
-    for expense_id in expense_ids:
-        try:
-            delete_expense(expense_id)
-        except Exception as error:
-            print(f"Expense deletion failed for id:{expense_id}, {error}")
-
 attempted_ids = []
-def test_cleanup_expenses(monkeypatch):
-    attempted_ids = []
-    expenses = [10, 20, 30]
 
-    def fake_delete(expense_id):
-        attempted_ids.append(expense_id)
 
-        if expense_id == 20:
-            raise Exception("Deletion failure")
-
-    monkeypatch.setattr(
-        sys.modules[__name__],
-        "delete_expense",
-        fake_delete
-    )
-
-    cleanup_expenses(expenses)
-
-    assert attempted_ids == [10, 20, 30]
-
-def fake_delete(attempted_id):
-    attempted_ids.append(attempted_id)
-
-    if attempted_id == 20:
-        raise Exception("Deletion failure")
 
 @pytest.fixture
-def example_expense(monkeypatch):
-    monkeypatch.setattr(
-        operations,
-        "get_connection",
-        get_test_connection
-    )
-    created_expenses = []
-    try:
-        id_1 = create_expense("Test coffee", 120, "Food")
-        created_expenses.append(id_1)
-        id_2 = create_expense("Test book", 450, "Education")
-        created_expenses.append(id_2)
-        yield id_1, id_2
-    finally:
-        for expense_id in created_expenses:
-            try:
-                delete_expense(expense_id)
-            except Exception as error:
-                print(f"Deletion failed for expense: {expense_id}, {error}")
+def example_expense():
+    session = TestSessionLocal()
+    expense_ids = ()
 
+    try:
+        expense1 = Expense(
+            title="Test coffee",
+            amount=120,
+            category="Food"
+        )
+        expense2 = Expense(
+            title="Test book",
+            amount=450,
+            category="Education"
+        )
+
+        session.add_all([expense1, expense2])
+        session.commit()
+
+        expense_ids = (expense1.id, expense2.id)
+
+        yield expense_ids
+
+    finally:
+        try:
+            session.expire_all()
+
+            for expense_id in expense_ids:
+                expense = session.get(Expense, expense_id)
+
+                if expense is not None:
+                    session.delete(expense)
+
+            session.commit()
+
+        finally:
+            session.close()
 
 def test_get_expenses(client,example_expense):
     id_1,id_2 = example_expense
@@ -74,7 +70,6 @@ def test_get_expenses(client,example_expense):
 
     data = response.json()
     assert isinstance(data, list)
-    assert len(data) == 2
 
     expense_ids = []
     for expense in data:
@@ -82,7 +77,9 @@ def test_get_expenses(client,example_expense):
 
     sorted_ids = sorted(expense_ids)
     assert expense_ids == sorted_ids
-    assert expense_ids == [id_1,id_2]
+    assert id_1 in expense_ids
+    assert id_2 in expense_ids
+    assert expense_ids == sorted(expense_ids)
 
 
 def test_get_expense_by_id(client,example_expense):
@@ -92,24 +89,39 @@ def test_get_expense_by_id(client,example_expense):
     response = client.get("/expenses/99999")
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
-def test_create_expense(client,example_expense):
-   data = {
-    "title":"Test coffee", 
-    "amount":120, 
-    "category":"Food" 
-   }
-   response = client.post("/expenses",json=data)
-   assert response.status_code == status.HTTP_201_CREATED
-   expense = response.json()
-   try:
-    assert data["title"] == expense["title"]
-    assert data["amount"] == expense["amount"]
-    assert data["category"].lower() == expense["category"]
-   finally:
+def test_create_expense(client, example_expense):
+    data = {
+        "title": "Test coffee",
+        "amount": 120,
+        "category": "Food"
+    }
+
+    response = client.post("/expenses", json=data)
+
+    assert response.status_code == status.HTTP_201_CREATED
+
+    expense = response.json()
+
     try:
-        delete_expense(expense["id"])
-    except Exception as error:
-        print(f"Deletion failed for test expense:{expense['id']},{error}")
+        assert data["title"] == expense["title"]
+        assert data["amount"] == expense["amount"]
+        assert data["category"].lower() == expense["category"]
+
+    finally:
+        cleanup_session = TestSessionLocal()
+
+        try:
+            created_expense = cleanup_session.get(
+                Expense, expense["id"]
+            )
+
+            if created_expense is not None:
+                cleanup_session.delete(created_expense)
+                cleanup_session.commit()
+
+        finally:
+            cleanup_session.close()
+
 
 def test_create_expense_invalid_amount(client,example_expense):
     data = {

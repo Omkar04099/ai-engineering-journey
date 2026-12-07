@@ -1,3 +1,7 @@
+# AI Engineering Journey
+
+A hands-on learning journey from professional React development toward AI Engineering, with a focus on strong Python, backend, database, and applied AI fundamentals.
+
 ## Learning Progress
 
 ### Phase 1: Python Fundamentals
@@ -11,8 +15,7 @@
 - [x] Day 9: Temporary files and testing practices
 - [x] Day 10: Numeric validation and integration testing
 
-
-## Phase 2: FastAPI and Backend Development
+### Phase 2: FastAPI and Backend Development
 
 - [x] Days 11–14: FastAPI fundamentals, REST APIs, Pydantic validation, and pytest
 - [x] Days 15–17: SQL, PostgreSQL setup, Psycopg connectivity, transactions, and reusable database operations
@@ -24,63 +27,65 @@
 - [x] Day 23: Improved API test cleanup using try/finally, tracked partially created test records, and handled individual deletion errors
 - [x] Day 24: Used monkeypatch to simulate a deletion failure and verified that cleanup continues for remaining records
 - [x] Day 25: Learned ORM fundamentals, ORM models, object persistence, transactions, and the difference between ORM operations and direct SQL
-- [ ] ORM integration
+- [x] Day 26: Completed SQLAlchemy ORM integration for all Expense API CRUD endpoints, verified API behaviour, and passed the full test suite
 
 ## Current Database Progress
 
 - Created the local PostgreSQL database `expense_tracker_db` and the `products` table.
 - Established Python-to-PostgreSQL connectivity using Psycopg 3.
 - Configured database credentials through `.env` and `python-dotenv`.
-- Implemented reusable CREATE, READ, UPDATE, and DELETE operations in `database/operations.py`.
-- Used PostgreSQL `RETURNING id` to retrieve generated product IDs.
-- Used parameterized SQL queries, transaction handling, and Psycopg context managers.
-- Organized database code into a package with `connection.py`, `operations.py`, and package-level exports.
-- Created a separate `tests/` package for database tests.
-- Added tests for successful and unsuccessful product retrieval, creation, updating, and deletion.
-- Used temporary database records to avoid modifying existing development data.
-- Added a pytest fixture that creates a temporary product, provides its ID to a test, and removes the product during teardown.
-- Verified the database test suite: **8 passed**.
-- Recreated the Products API database operations and Pydantic models from memory.
-- Practised GET-all, GET-by-ID, POST, PATCH, and DELETE routes using the reusable Psycopg operations.
-- Reviewed request validation, `response_model`, `201 Created`, `204 No Content`, `404 Not Found`, and automatic `422` validation errors.
-- Reviewed route-to-database argument order and handling missing records with `cursor.rowcount`.
-- Integrated the reusable PostgreSQL operations with the FastAPI Expense API.
-- Replaced the Expense API's in-memory list and ID counter with PostgreSQL persistence.
-- Implemented database-backed GET-all, GET-by-ID, POST, PUT, PATCH, and DELETE expense endpoints.
-- Used `model_dump(exclude_unset=True)` to update only fields supplied in PATCH requests.
-- Added PATCH validation for null values, blank titles/categories, positive amounts, and rupee-prefixed amount strings.
-- Used an allowlist for dynamic PATCH column names and parameterized SQL for values.
-- Handled empty PATCH requests with `400 Bad Request` and missing expense IDs with `404 Not Found`.
-- Verified the CRUD flow manually, including successful operations and expected error responses.
-- Renamed the mistakenly named PostgreSQL table to `expenses`.
-- Created a separate PostgreSQL test database for API-level tests.
-- Used pytest fixtures to create test expenses and clean them up after tests.
-- Used `monkeypatch` to redirect database operations to the test database during tests.
-- Tested FastAPI endpoints with `TestClient`, including successful CRUD operations, validation failures, missing resources, and invalid path parameters.
-- Verified the API test suite after adding the cleanup failure test: **12 passed**.
-- Improved API test fixture cleanup by tracking each successfully created expense ID immediately.
-- Used `try/finally` so cleanup is attempted even when test assertions fail.
-- Added per-expense `try/except` handling so one deletion error does not stop cleanup attempts for remaining IDs.
-- Updated the POST API test to attempt cleanup of its created expense even if a data assertion fails.
-- Reviewed how an ORM maps Python classes to database tables, objects to rows, and attributes to columns.
-- Compared direct SQL operations with ORM-based database access.
-- Reviewed how ORM sessions manage pending changes and how `commit()` persists a transaction.
-- Clarified that uncommitted changes are not guaranteed to persist and may be rolled back.
-- Practised a PostgreSQL `SELECT` query to retrieve an expense by ID.
-- Confirmed the API test suite after the cleanup failure test: **12 passed**.
+- Implemented reusable PostgreSQL CRUD operations and practised parameterized SQL, transaction handling, generated IDs, and Psycopg context managers.
+- Created a separate PostgreSQL test database to isolate automated tests from development data.
+- Practised pytest fixtures, teardown, temporary records, test isolation, `monkeypatch`, and resilient cleanup using `try/finally`.
+- Integrated PostgreSQL with the FastAPI Expense API and replaced its in-memory storage.
+- Implemented database-backed GET-all, GET-by-ID, POST, PUT, PATCH, and DELETE expense endpoints using direct SQL.
+- Used `model_dump(exclude_unset=True)` for partial updates and an allowlist for dynamic PATCH column names.
+- Added Pydantic validation for positive amounts, non-empty titles/categories, null rejection in PATCH, and rupee-prefixed amount strings.
+- Added API-level tests using FastAPI `TestClient` and a separate test database.
+- Learned ORM fundamentals: model-to-table mapping, object-to-row mapping, sessions, persistence, transactions, commit, and rollback.
+- Configured SQLAlchemy's Engine to use PostgreSQL through the Psycopg 3 driver, with credentials loaded from `.env`.
+- Created a declarative `Base` and mapped the `Expense` class to the existing `expenses` table.
+- Configured a Session factory with `sessionmaker` and a FastAPI database dependency that yields and closes a request-scoped Session.
+- Configured the Pydantic response model with `from_attributes=True` to serialize SQLAlchemy ORM objects.
+- Migrated all six Expense API operations to SQLAlchemy ORM:
+  - GET all expenses using `select()`, `db.scalars()`, and `.all()`.
+  - GET one expense using `db.scalar()` and a filter.
+  - POST using an ORM instance, `db.add()`, and `db.commit()`.
+  - PUT by loading an existing ORM object and replacing its editable fields.
+  - PATCH using `model_dump(exclude_unset=True)` and `setattr()` for supplied fields.
+  - DELETE using `db.delete()` and `db.commit()`.
+- Removed the obsolete Psycopg `connection.py` and `operations.py` modules from the active `database/` package after migrating the endpoints. Their earlier implementation remains in the learning notes for reference.
+- Kept the test database isolated through FastAPI dependency overrides and a dedicated SQLAlchemy test Session.
+- Verified the final test suite: **14 passed in 1.15 seconds, with no warnings**.
+
+## Current Project Structure
+
+```text
+fastapi-learning/
+├── database/
+│   ├── __init__.py
+│   ├── base.py
+│   ├── dependencies.py
+│   ├── engine.py
+│   ├── models.py
+│   └── session.py
+├── tests/
+│   └── test_expense_validation.py
+├── main.py
+├── test_main.py
+├── .env
+└── .gitignore
+```
+
+The structure above reflects the active SQLAlchemy implementation. The virtual environment and Python cache directories are omitted.
 
 ## Remaining Work
 
-- Improve API test isolation and cleanup reporting where needed.
-- Explore ORM integration after completing direct SQL integration.
+- Review the completed SQLAlchemy implementation and understand the responsibilities of the Engine, Session, ORM model, and FastAPI dependency.
+- Review transaction handling and error paths, including what happens if a database operation fails before commit.
+- Strengthen automated coverage for any endpoint scenarios that are currently verified only manually, particularly PUT and additional PATCH validation cases.
+- Continue with database relationships and more advanced SQLAlchemy querying before moving deeper into AI engineering.
 
-## Day 19: Key Concepts Practised
+## Next Session
 
-- Pytest fixtures and fixture parameters
-- Fixture setup and teardown using `yield`
-- Fixture scopes: function, class, module, and session
-- Database test isolation and temporary test records
-- Why tests should not depend on execution order
-- Running and verifying the database test suite with pytest
-
-**Next Session:** Begin ORM integration. Choose the ORM for the Expense API, install and configure it, and create the first ORM model.
+Review the completed Day 26 ORM implementation and identify any remaining test gaps. Then continue the backend roadmap with the next database/SQLAlchemy topic, one concept at a time.
