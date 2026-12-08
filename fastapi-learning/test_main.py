@@ -83,7 +83,7 @@ def test_get_expenses(client,example_expense):
 
 
 def test_get_expense_by_id(client,example_expense):
-    id_1, id_2 = example_expense
+    id_1, _ = example_expense
     response = client.get(f"/expenses/{id_1}")
     assert response.status_code == status.HTTP_200_OK
     response = client.get("/expenses/99999")
@@ -152,7 +152,7 @@ def test_create_expense_invalid_category(client,example_expense):
 
 
 def test_delete_expense_by_id(client,example_expense):
-    id_1, id_2 = example_expense
+    id_1, _ = example_expense
     response = client.delete(f"/expenses/{id_1}")
     assert response.status_code == status.HTTP_204_NO_CONTENT
     response = client.delete(f"/expenses/{id_1}")
@@ -161,7 +161,7 @@ def test_delete_expense_by_id(client,example_expense):
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 def test_patch_update_by_id(client,example_expense):
-    id_1,id_2 = example_expense
+    id_1, _ = example_expense
     data = {"title" : "Beast Coffee"}
     response = client.patch(f"/expenses/{id_1}", json = data)
     assert response.status_code == status.HTTP_200_OK
@@ -169,7 +169,7 @@ def test_patch_update_by_id(client,example_expense):
     assert response.json()["id"] == id_1
 
 def test_patch_update_by_id_empty_body(client,example_expense):
-    id_1,id_2 = example_expense
+    id_1, _ = example_expense
     data = {}
     response = client.patch(f"/expenses/{id_1}", json = data)
     assert response.status_code == status.HTTP_400_BAD_REQUEST
@@ -183,3 +183,34 @@ def test_patch_update_by_id_invalid_id(client,example_expense):
     data = {"title" : "Beast Coffee"}
     response = client.patch("/expenses/abc", json = data)
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+def test_patch_update_by_id_invalid_amount(client, example_expense):
+    id_1 = example_expense[0]
+    data = {"amount" : -100 }
+    response = client.patch(f"/expenses/{id_1}",json = data)
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    get_response = client.get(f"/expenses/{id_1}")
+    assert get_response.status_code == status.HTTP_200_OK
+    assert get_response.json()["title"] == "Test coffee"
+    assert get_response.json()["amount"] == 120
+
+def test_put_update(client, example_expense):
+    id_1, _ = example_expense
+    data = {
+        "title":"Test coffee", 
+        "amount": 40, 
+        "category":"food" 
+    }
+    response = client.put(f"/expenses/{id_1}", json=data)
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["title"] == "Test coffee"
+    assert response.json()["amount"] == 40
+    assert response.json()["category"] == "food"
+
+    get_response = client.get(f"/expenses/{id_1}")
+
+    assert get_response.status_code == status.HTTP_200_OK
+    assert get_response.json()["title"] == "Test coffee"
+    assert get_response.json()["amount"] == 40
+    assert get_response.json()["category"] == "food"
+    

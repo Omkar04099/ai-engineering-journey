@@ -3325,3 +3325,275 @@ PUT was also manually verified during the ORM migration. The displayed final aut
 ## Next Session
 
 Review the completed ORM implementation and strengthen test coverage for endpoint scenarios currently verified only manually, particularly PUT and additional PATCH validation cases. Then continue with the next SQLAlchemy/database topic, one concept at a time.
+
+# Day 27: SQLAlchemy Relationships and SQL Aggregation Practice
+
+## Learning Goals
+
+- Add a one-to-many relationship between users and expenses.
+- Distinguish a database foreign key from an ORM relationship.
+- Navigate related ORM objects in both directions.
+- Understand default lazy loading.
+- Consolidate Python dictionary aggregation and practise equivalent SQL aggregation patterns.
+
+## 1. Automated Test Coverage
+
+Continued strengthening the Expense API tests.
+
+- Added a dedicated PUT test that updates an expense and verifies the returned and persisted values.
+- Added a PATCH validation test for a negative amount.
+- Verified that invalid PATCH input returns `422` and does not change the existing expense.
+- Final reported test suite result: **16 passed**.
+
+## 2. Database Relationship: User and Expense
+
+The existing `expenses` table did not have a user relationship. Added a `users` table and connected existing expenses to a default user.
+
+The database migration was performed in stages:
+
+1. Created the `users` table.
+2. Inserted a default user and retrieved its generated ID (`1`).
+3. Added a nullable `user_id` column to `expenses`.
+4. Updated existing expenses to reference the default user.
+5. Changed `expenses.user_id` to `NOT NULL`.
+6. Added a foreign-key constraint referencing `users.id`.
+
+The staged migration allowed existing expense rows to receive a valid user reference before the column was made non-nullable.
+
+## 3. ForeignKey vs. relationship()
+
+- `ForeignKey("users.id")` describes the database-level reference.
+- `relationship()` provides Python-level object navigation between related ORM instances.
+- `back_populates` connects the two corresponding relationship attributes.
+
+A foreign key enforces referential integrity in the database. An ORM relationship makes it convenient to navigate from one mapped object to another.
+
+## 4. SQLAlchemy Models
+
+Updated `database/models.py` with the `User` and `Expense` models:
+
+```python
+from sqlalchemy import ForeignKey, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from database.base import Base
+
+
+class Expense(Base):
+    __tablename__ = "expenses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Numeric)
+    category: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+
+    user: Mapped["User"] = relationship(back_populates="expenses")
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+
+    expenses: Mapped[list["Expense"]] = relationship(
+        back_populates="user"
+    )
+```
+
+Relationship directions:
+
+- `Expense.user` navigates from one expense to its associated user.
+- `User.expenses` navigates from one user to the collection of associated expenses.
+- `back_populates` links these two attributes.
+
+This is a one-to-many relationship: one user can have multiple expenses, while each expense references one user.
+
+## 5. Verifying Relationship Navigation
+
+Used a SQLAlchemy Session to retrieve the default user and inspect related expenses:
+
+```python
+from database.session import SessionLocal
+from database.models import User
+
+db = SessionLocal()
+
+try:
+    user = db.get(User, 1)
+    print(user.name)
+    print(user.expenses)
+
+    for expense in user.expenses:
+        print(expense.title, expense.amount, expense.category)
+        print(expense.user.name)
+finally:
+    db.close()
+```
+
+Verified both directions:
+
+- `user.expenses` returned the user's Expense objects.
+- `expense.user.name` returned the associated user's name.
+
+A separate script was run as a module using `python -m tests.test_relationship`. This required `tests/__init__.py` so the test directory could be imported as a package. Running the file directly did not resolve project-root imports in the same way.
+
+## 6. Default Lazy Loading
+
+The relationship used SQLAlchemy's default lazy-loading behaviour. When `user.expenses` is accessed and the collection has not already been loaded, SQLAlchemy issues a query to retrieve the related expenses.
+
+The practical observation was that retrieving the User object did not require manually writing a second query in the script. Accessing the relationship attribute caused SQLAlchemy to load the collection.
+
+## 7. Adding a Related Expense Through the Relationship
+
+Practised appending a new Expense object to a user's relationship collection:
+
+```python
+user.expenses.append(
+    Expense(
+        title="Lunch",
+        amount=250,
+        category="food"
+    )
+)
+
+db.commit()
+```
+
+The relationship allows SQLAlchemy to associate the new Expense with that User. On persistence, SQLAlchemy populates the corresponding `user_id` foreign-key value.
+
+## 8. Python Aggregation Practice
+
+Completed five independent coding challenges using loops and dictionaries.
+
+### Challenge 1: Aggregate amounts by category
+
+Calculated total amount per category. Practised initializing an accumulator outside the loop, updating existing totals, initializing new keys, and naturally returning `{}` for empty input.
+
+### Challenge 2: Aggregate salaries by department
+
+Calculated total salary per department using dictionary-based grouping and aggregation.
+
+### Challenge 3: Filter employees before aggregation
+
+Calculated department salary totals using only employees whose salary met a minimum threshold. Practised `continue` and distinguished filtering individual records before aggregation from filtering aggregated department totals afterward.
+
+### Challenge 4: Nested dictionary aggregation
+
+Calculated `total_salary` and `employee_count` for each department. Practised nested dictionary access, updating values, and initializing a new department's count to `1`.
+
+Also reviewed that dictionary access with `[]` raises `KeyError` for a missing key, while `.get()` returns `None` by default.
+
+### Challenge 5: Filtered nested aggregation with maximum tracking
+
+Implemented a one-pass summary for qualifying employees, tracking `total_salary`, `employee_count`, and `highest_salary`.
+
+Practised filtering before aggregation, grouping by department, maintaining multiple metrics, and updating the stored maximum only when a new salary is greater.
+
+The solutions used loops and dictionaries without mutating the original input records or using external libraries.
+
+## 9. SQL Aggregation Practice
+
+Connected Python aggregation patterns to SQL aggregate functions.
+
+| SQL feature | Purpose practised |
+|---|---|
+| `GROUP BY` | Group rows by department |
+| `SUM()` | Calculate total salary |
+| `COUNT()` | Count qualifying employees |
+| `MAX()` | Find the highest salary |
+| `AVG()` | Calculate average salary |
+| `WHERE` | Filter individual employee rows before grouping |
+| `HAVING` | Filter groups after aggregation |
+| `ORDER BY` | Sort the grouped result |
+
+### Department-wise summary
+
+```sql
+SELECT
+    department,
+    SUM(salary) AS total_salary,
+    COUNT(id) AS employee_count,
+    MAX(salary) AS highest_salary
+FROM employees
+GROUP BY department;
+```
+
+### WHERE and HAVING together
+
+Requirement: consider employees earning at least ₹45,000, then keep departments whose combined salary is greater than ₹100,000.
+
+```sql
+SELECT
+    department,
+    SUM(salary) AS total_salary
+FROM employees
+WHERE salary >= 45000
+GROUP BY department
+HAVING SUM(salary) > 100000;
+```
+
+- `WHERE` filters individual employee rows before grouping.
+- `HAVING` filters department groups after aggregation.
+
+### Multiple aggregate functions and sorting
+
+Requirement:
+- Consider employees earning at least ₹40,000.
+- Group qualifying employees by department.
+- Keep departments with at least two qualifying employees.
+- Return average salary, highest salary, and employee count.
+- Sort by average salary in descending order.
+
+```sql
+SELECT
+    department,
+    AVG(salary) AS average_salary,
+    MAX(salary) AS highest_salary,
+    COUNT(id) AS employee_count
+FROM employees
+WHERE salary >= 40000
+GROUP BY department
+HAVING COUNT(id) >= 2
+ORDER BY average_salary DESC;
+```
+
+The query was reviewed and corrected to put `ORDER BY` after `HAVING` and to sort by the aggregated `average_salary`, rather than individual employee salary.
+
+These were query-writing and reasoning exercises; the notes do not record execution against a live `employees` table.
+
+## 10. SQL Logical Processing Order
+
+Reviewed the logical order of the main SQL clauses:
+
+1. `FROM`
+2. `WHERE`
+3. `GROUP BY`
+4. `HAVING`
+5. `SELECT`
+6. `ORDER BY`
+
+This order helps explain why `WHERE` filters source rows before aggregation and `HAVING` filters the groups produced by `GROUP BY`.
+
+## Day 27 Key Takeaways
+
+- A database foreign key and an ORM relationship are related but serve different purposes.
+- `ForeignKey` describes the database reference; `relationship()` enables Python object navigation.
+- `back_populates` connects inverse relationship attributes.
+- A one-to-many relationship allows one User to access multiple Expense objects.
+- Accessing a default lazy-loaded relationship can trigger a database query.
+- A related object can be associated through the relationship collection, with SQLAlchemy managing the foreign-key value.
+- Python aggregation can calculate multiple metrics in one pass using nested dictionaries.
+- Filtering individual records before aggregation differs from filtering groups after aggregation.
+- SQL `GROUP BY` is the database equivalent of grouping records by a key.
+- `WHERE` filters rows; `HAVING` filters aggregated groups.
+- `SUM()`, `COUNT()`, `MAX()`, and `AVG()` calculate common group statistics.
+- `ORDER BY` sorts the final result and belongs after `HAVING`.
+
+## Day 27 Completion Status
+
+**Completed:** SQLAlchemy one-to-many relationship setup and verification, Python aggregation practice, and SQL aggregation query-writing practice. The final reported API test suite result was **16 passed**.
+
+## Next Session
+
+Continue SQL practice with JOINs, starting with how primary keys and foreign keys connect rows across tables. Learn one JOIN type at a time and practise writing queries independently.

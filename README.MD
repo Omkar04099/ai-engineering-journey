@@ -27,7 +27,8 @@ A hands-on learning journey from professional React development toward AI Engine
 - [x] Day 23: Improved API test cleanup using try/finally, tracked partially created test records, and handled individual deletion errors
 - [x] Day 24: Used monkeypatch to simulate a deletion failure and verified that cleanup continues for remaining records
 - [x] Day 25: Learned ORM fundamentals, ORM models, object persistence, transactions, and the difference between ORM operations and direct SQL
-- [x] Day 26: Completed SQLAlchemy ORM integration for all Expense API CRUD endpoints, verified API behaviour, and passed the full test suite
+- [x] Day 26: Completed SQLAlchemy ORM integration for all Expense API CRUD endpoints, verified API behaviour, and passed the test suite
+- [x] Day 27: Added and verified SQLAlchemy User–Expense relationships; practised Python aggregation and SQL GROUP BY, aggregate functions, WHERE, HAVING, and ORDER BY
 
 ## Current Database Progress
 
@@ -38,7 +39,7 @@ A hands-on learning journey from professional React development toward AI Engine
 - Created a separate PostgreSQL test database to isolate automated tests from development data.
 - Practised pytest fixtures, teardown, temporary records, test isolation, `monkeypatch`, and resilient cleanup using `try/finally`.
 - Integrated PostgreSQL with the FastAPI Expense API and replaced its in-memory storage.
-- Implemented database-backed GET-all, GET-by-ID, POST, PUT, PATCH, and DELETE expense endpoints using direct SQL.
+- Initially implemented database-backed GET-all, GET-by-ID, POST, PUT, PATCH, and DELETE expense endpoints using direct SQL.
 - Used `model_dump(exclude_unset=True)` for partial updates and an allowlist for dynamic PATCH column names.
 - Added Pydantic validation for positive amounts, non-empty titles/categories, null rejection in PATCH, and rupee-prefixed amount strings.
 - Added API-level tests using FastAPI `TestClient` and a separate test database.
@@ -54,9 +55,24 @@ A hands-on learning journey from professional React development toward AI Engine
   - PUT by loading an existing ORM object and replacing its editable fields.
   - PATCH using `model_dump(exclude_unset=True)` and `setattr()` for supplied fields.
   - DELETE using `db.delete()` and `db.commit()`.
+- Added a `users` table and a non-nullable `expenses.user_id` foreign key. Existing expenses were assigned to a default user before the column was made non-nullable.
+- Added SQLAlchemy `User` and `Expense` relationships using `ForeignKey`, `relationship()`, and `back_populates`.
+- Verified navigation in both directions: `user.expenses` and `expense.user`.
+- Observed default lazy loading when accessing a user's expenses collection.
 - Removed the obsolete Psycopg `connection.py` and `operations.py` modules from the active `database/` package after migrating the endpoints. Their earlier implementation remains in the learning notes for reference.
 - Kept the test database isolated through FastAPI dependency overrides and a dedicated SQLAlchemy test Session.
-- Verified the final test suite: **14 passed in 1.15 seconds, with no warnings**.
+- Strengthened API tests for PUT persistence and invalid PATCH amount handling. The final reported test suite result was **16 passed**.
+
+## Python and SQL Practice
+
+- Completed independent loop-and-dictionary exercises for category totals and department salary aggregation.
+- Practised filtering records before aggregation using `continue`.
+- Built nested dictionaries to track department totals, employee counts, and highest salaries.
+- Compared Python aggregation with SQL aggregation using `GROUP BY`.
+- Practised `SUM()`, `COUNT()`, `MAX()`, and `AVG()`.
+- Learned the difference between `WHERE` (row filtering before grouping) and `HAVING` (group filtering after aggregation).
+- Practised sorting aggregated results with `ORDER BY`.
+- Wrote SQL queries combining filtering, grouping, aggregate conditions, and sorting. These were query-writing exercises; live execution against an `employees` table is not recorded.
 
 ## Current Project Structure
 
@@ -70,22 +86,25 @@ fastapi-learning/
 │   ├── models.py
 │   └── session.py
 ├── tests/
-│   └── test_expense_validation.py
+│   ├── __init__.py
+│   ├── test_expense_validation.py
+│   └── test_relationship.py
 ├── main.py
 ├── test_main.py
 ├── .env
 └── .gitignore
 ```
 
-The structure above reflects the active SQLAlchemy implementation. The virtual environment and Python cache directories are omitted.
+The structure reflects the active SQLAlchemy implementation and the relationship verification script. The exact contents of `tests/` may evolve as the test suite is reorganized. The virtual environment and Python cache directories are omitted.
 
 ## Remaining Work
 
-- Review the completed SQLAlchemy implementation and understand the responsibilities of the Engine, Session, ORM model, and FastAPI dependency.
+- Continue practising SQL JOINs, starting with `INNER JOIN` and `LEFT JOIN`.
+- Strengthen SQLAlchemy relationship querying and understand loading strategies before introducing more advanced patterns.
 - Review transaction handling and error paths, including what happens if a database operation fails before commit.
-- Strengthen automated coverage for any endpoint scenarios that are currently verified only manually, particularly PUT and additional PATCH validation cases.
-- Continue with database relationships and more advanced SQLAlchemy querying before moving deeper into AI engineering.
+- Continue strengthening automated API coverage and test isolation.
+- Move from database fundamentals toward LLM fundamentals and API integration after the remaining backend concepts are sufficiently clear.
 
 ## Next Session
 
-Review the completed Day 26 ORM implementation and identify any remaining test gaps. Then continue the backend roadmap with the next database/SQLAlchemy topic, one concept at a time.
+Start SQL JOINs using the User–Expense relationship. Learn one JOIN type at a time, understand the rows it returns, and write queries independently before reviewing solutions.
