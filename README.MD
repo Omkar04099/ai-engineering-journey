@@ -21,14 +21,20 @@ A hands-on learning journey from professional React development toward AI Engine
 - [x] Days 15–17: SQL, PostgreSQL setup, Psycopg connectivity, transactions, and reusable database operations
 - [x] Day 18: Completed PostgreSQL CRUD functions, generated ID retrieval, and initial database tests
 - [x] Day 19: Completed database CRUD tests and practised pytest fixtures, teardown, and test isolation
-- [x] Day 20: Rebuilt PostgreSQL-backed Products API CRUD routes from memory and reviewed request/response models, validation, and HTTP status codes
-- [x] Day 21: Integrated PostgreSQL with the FastAPI Expense API, replaced in-memory storage, and manually verified CRUD endpoints
-- [x] Day 22: Added API-level tests for database-backed Expense endpoints using pytest and FastAPI TestClient
-- [x] Day 23: Improved API test cleanup using try/finally, tracked partially created test records, and handled individual deletion errors
-- [x] Day 24: Used monkeypatch to simulate a deletion failure and verified that cleanup continues for remaining records
-- [x] Day 25: Learned ORM fundamentals, ORM models, object persistence, transactions, and the difference between ORM operations and direct SQL
-- [x] Day 26: Completed SQLAlchemy ORM integration for all Expense API CRUD endpoints, verified API behaviour, and passed the test suite
-- [x] Day 27: Added and verified SQLAlchemy User–Expense relationships; practised Python aggregation and SQL GROUP BY, aggregate functions, WHERE, HAVING, and ORDER BY
+- [x] Day 20: Rebuilt PostgreSQL-backed Products API CRUD routes from memory
+- [x] Day 21: Integrated PostgreSQL with the FastAPI Expense API
+- [x] Day 22: Added API-level tests using pytest and FastAPI TestClient
+- [x] Day 23: Improved API test cleanup using try/finally and tracked partially created records
+- [x] Day 24: Used monkeypatch to simulate deletion failures and verify cleanup continuation
+- [x] Day 25: Learned ORM fundamentals, object persistence, and transactions
+- [x] Day 26: Completed SQLAlchemy ORM integration for all Expense API CRUD endpoints
+- [x] Day 27: Added SQLAlchemy User–Expense relationships; practised Python and SQL aggregation
+- [x] Day 27 Follow-up: Enforced the required User relationship during expense creation and synchronized the test database schema
+
+### Phase 3: LLM Fundamentals and Applied AI
+
+- [x] Day 28: Introduced LLM fundamentals, tokenization, next-token prediction, training vs inference, parameters, weights, bias, and basic neuron calculations
+- [ ] Day 29: Revise neuron fundamentals and begin learning activation functions
 
 ## Current Database Progress
 
@@ -39,29 +45,20 @@ A hands-on learning journey from professional React development toward AI Engine
 - Created a separate PostgreSQL test database to isolate automated tests from development data.
 - Practised pytest fixtures, teardown, temporary records, test isolation, `monkeypatch`, and resilient cleanup using `try/finally`.
 - Integrated PostgreSQL with the FastAPI Expense API and replaced its in-memory storage.
-- Initially implemented database-backed GET-all, GET-by-ID, POST, PUT, PATCH, and DELETE expense endpoints using direct SQL.
-- Used `model_dump(exclude_unset=True)` for partial updates and an allowlist for dynamic PATCH column names.
-- Added Pydantic validation for positive amounts, non-empty titles/categories, null rejection in PATCH, and rupee-prefixed amount strings.
-- Added API-level tests using FastAPI `TestClient` and a separate test database.
-- Learned ORM fundamentals: model-to-table mapping, object-to-row mapping, sessions, persistence, transactions, commit, and rollback.
-- Configured SQLAlchemy's Engine to use PostgreSQL through the Psycopg 3 driver, with credentials loaded from `.env`.
-- Created a declarative `Base` and mapped the `Expense` class to the existing `expenses` table.
-- Configured a Session factory with `sessionmaker` and a FastAPI database dependency that yields and closes a request-scoped Session.
-- Configured the Pydantic response model with `from_attributes=True` to serialize SQLAlchemy ORM objects.
-- Migrated all six Expense API operations to SQLAlchemy ORM:
-  - GET all expenses using `select()`, `db.scalars()`, and `.all()`.
-  - GET one expense using `db.scalar()` and a filter.
-  - POST using an ORM instance, `db.add()`, and `db.commit()`.
-  - PUT by loading an existing ORM object and replacing its editable fields.
-  - PATCH using `model_dump(exclude_unset=True)` and `setattr()` for supplied fields.
-  - DELETE using `db.delete()` and `db.commit()`.
-- Added a `users` table and a non-nullable `expenses.user_id` foreign key. Existing expenses were assigned to a default user before the column was made non-nullable.
+- Initially implemented database-backed CRUD endpoints using direct SQL.
+- Migrated all six Expense API operations to SQLAlchemy ORM.
+- Configured SQLAlchemy Engine, declarative Base, Session factory, and request-scoped FastAPI database dependency.
+- Added Pydantic response serialization using `ConfigDict(from_attributes=True)`.
+- Added a `users` table and a non-nullable `expenses.user_id` foreign key.
 - Added SQLAlchemy `User` and `Expense` relationships using `ForeignKey`, `relationship()`, and `back_populates`.
-- Verified navigation in both directions: `user.expenses` and `expense.user`.
-- Observed default lazy loading when accessing a user's expenses collection.
-- Removed the obsolete Psycopg `connection.py` and `operations.py` modules from the active `database/` package after migrating the endpoints. Their earlier implementation remains in the learning notes for reference.
-- Kept the test database isolated through FastAPI dependency overrides and a dedicated SQLAlchemy test Session.
-- Strengthened API tests for PUT persistence and invalid PATCH amount handling. The final reported test suite result was **16 passed**.
+- Verified relationship navigation in both directions: `user.expenses` and `expense.user`.
+- Practised default lazy loading when accessing a user's expenses.
+- Removed obsolete direct-SQL modules from the active database package after the ORM migration.
+- Added a default user to the test database and migrated its `expenses` table to include the required `user_id` foreign key.
+- Updated expense creation to retrieve the default user and associate the new expense through `new_expense.user`.
+- Kept ownership assignment inside the backend rather than accepting user ownership fields from the client request.
+- Verified that the API returns `404 Not Found` if the configured default user does not exist.
+- Strengthened API tests for PUT persistence, invalid PATCH input, and expense creation with the required user relationship.
 
 ## Python and SQL Practice
 
@@ -72,9 +69,20 @@ A hands-on learning journey from professional React development toward AI Engine
 - Practised `SUM()`, `COUNT()`, `MAX()`, and `AVG()`.
 - Learned the difference between `WHERE` (row filtering before grouping) and `HAVING` (group filtering after aggregation).
 - Practised sorting aggregated results with `ORDER BY`.
-- Wrote SQL queries combining filtering, grouping, aggregate conditions, and sorting. These were query-writing exercises; live execution against an `employees` table is not recorded.
+- Wrote SQL queries combining filtering, grouping, aggregate conditions, and sorting.
+- These SQL aggregation exercises were query-writing exercises; live execution against an `employees` table is not recorded.
 
-## Current Project Structure
+## LLM Fundamentals Progress
+
+- Learned the basic purpose of a Large Language Model.
+- Understood tokenization as converting text into token IDs.
+- Learned the autoregressive next-token prediction process.
+- Distinguished model training from inference.
+- Introduced model parameters and the roles of weights and bias.
+- Practised calculating weighted sums for simple artificial neurons, including negative weights and multiple inputs.
+- Focused on understanding each concept through small exercises rather than advancing through topics too quickly.
+
+## Current Backend Project Structure
 
 ```text
 fastapi-learning/
@@ -97,14 +105,35 @@ fastapi-learning/
 
 The structure reflects the active SQLAlchemy implementation and the relationship verification script. The exact contents of `tests/` may evolve as the test suite is reorganized. The virtual environment and Python cache directories are omitted.
 
+## Current Test Status
+
+Latest reported API test run:
+
+```text
+16 passed
+```
+
+The suite covers expense CRUD operations, request validation, missing records, PUT and PATCH behaviour, and expense creation with the required User relationship.
+
 ## Remaining Work
 
+### Backend Practice
+
 - Continue practising SQL JOINs, starting with `INNER JOIN` and `LEFT JOIN`.
-- Strengthen SQLAlchemy relationship querying and understand loading strategies before introducing more advanced patterns.
-- Review transaction handling and error paths, including what happens if a database operation fails before commit.
-- Continue strengthening automated API coverage and test isolation.
-- Move from database fundamentals toward LLM fundamentals and API integration after the remaining backend concepts are sufficiently clear.
+- Strengthen SQLAlchemy relationship querying and understand loading strategies.
+- Review transaction handling and database error paths.
+- Continue improving automated API test coverage and test isolation.
+- Maintain backend interview practice alongside AI learning.
 
-## Next Session
+### AI Engineering
 
-Start SQL JOINs using the User–Expense relationship. Learn one JOIN type at a time, understand the rows it returns, and write queries independently before reviewing solutions.
+- Continue LLM fundamentals from the neuron and activation-function concepts.
+- Understand neural network layers and how networks learn.
+- Progress gradually toward embeddings, attention, LLM API integration, RAG, and AI agents.
+- Build practical projects as the fundamentals become clear.
+
+## Next Learning Session
+
+Day 29: Briefly revise parameters, weights, bias, and the basic neuron calculation. Then introduce activation functions from first principles, using small examples and independent exercises.
+
+The priority is understanding the fundamentals, not rushing through the roadmap.

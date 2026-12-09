@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from fastapi import status
 from database.dependencies import get_db, get_test_db
 from database.session import TestSessionLocal
-from database.models import Expense
+from database.models import Expense, User
 
 @pytest.fixture(autouse=True)
 def override_dependencies():
@@ -26,17 +26,22 @@ attempted_ids = []
 def example_expense():
     session = TestSessionLocal()
     expense_ids = ()
+    
 
     try:
+        user = session.query(User).first()
         expense1 = Expense(
-            title="Test coffee",
-            amount=120,
-            category="Food"
+        title="Test coffee",
+        amount=120,
+        category="Food",
+        user=user
         )
+
         expense2 = Expense(
             title="Test book",
             amount=450,
-            category="Education"
+            category="Education",
+            user=user
         )
 
         session.add_all([expense1, expense2])

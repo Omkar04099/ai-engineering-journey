@@ -3594,6 +3594,547 @@ This order helps explain why `WHERE` filters source rows before aggregation and 
 
 **Completed:** SQLAlchemy one-to-many relationship setup and verification, Python aggregation practice, and SQL aggregation query-writing practice. The final reported API test suite result was **16 passed**.
 
+# Day 27 Follow-up: SQLAlchemy Relationship Integration and Debugging
+
+## Learning Goal
+
+Complete the User–Expense relationship integration by ensuring that newly created expenses are associated with a valid user.
+
+Also ensure that the test database schema matches the SQLAlchemy models.
+
+## 1. Database Schema Synchronization
+
+After adding the `user_id` column and relationship to the SQLAlchemy Expense model, the API tests started failing.
+
+The important error was:
+
+```text
+psycopg.errors.UndefinedColumn:
+column "user_id" of relation "expenses" does not exist
+```
+
+The traceback showed that the failing operation was using the `expense_test` database.
+
+### Root Cause
+
+The SQLAlchemy model expected an `expenses.user_id` column, but the separate test database still had the old table structure.
+
+The development database and test database had different schemas.
+
+### Fix
+
+Applied the required migration to the `expense_test` database:
+
+1. Created the `users` table if it did not exist.
+2. Inserted a default user if the table was empty.
+3. Added the `user_id` column to `expenses`.
+4. Assigned existing expenses to the default user.
+5. Made `user_id` non-nullable.
+6. Added the foreign-key constraint referencing `users.id`.
+
+### Key Lesson
+
+A separate test database must have a schema compatible with the application's SQLAlchemy models.
+
+Changing the development database does not automatically update the test database.
+
+Both databases must be migrated independently unless a migration system is configured to manage them.
+
+## 2. Associating Test Expenses with a User
+
+After migrating the test database, the test fixture needed to create expenses with a valid user relationship.
+
+Previously:
+
+```python
+expense1 = Expense(
+    title="Test coffee",
+    amount=120,
+    category="Food"
+)
+```
+
+This was no longer sufficient because `expenses.user_id` was mandatory.
+
+Updated the fixture to retrieve the default user:
+
+```python
+user = session.get(User, 1)
+```
+
+Then associated the user through the ORM relationship:
+
+```python
+expense1 = Expense(
+    title="Test coffee",
+    amount=120,
+    category="Food",
+    user=user
+)
+
+expense2 = Expense(
+    title="Test book",
+    amount=450,
+    category="Education",
+    user=user
+)
+```
+
+SQLAlchemy uses the relationship to manage the corresponding foreign-key value.
+
+### Important Distinction
+
+These are two different ways of expressing the association:
+
+```python
+expense.user = user
+```
+
+```python
+expense.user_id = user.id
+```
+
+The first uses the ORM relationship and the second assigns the foreign-key value directly.
+
+For this exercise, we used the relationship approach.
+
+## 3. Understanding the POST Endpoint Failure
+
+After fixing the test fixture, the POST endpoint still failed.
+
+The database error was:
+
+```text
+null value in column "user_id"
+violates not-null constraint
+```
+
+The original endpoint was:
+
+```python
+new_expense = Expense(**expense.model_dump())
+db.add(new_expense)
+db.commit()
+```
+
+The `ExpenseCreate` request model did not contain a user field.
+
+Consequently, the new Expense object had no associated user, and SQLAlchemy attempted to insert a NULL `user_id`.
+
+## 4. Assigning Ownership Inside the Backend
+
+The client should provide expense details, while the backend determines the associated user.
+
+The request model remains:
+
+```python
+class ExpenseCreate(BaseModel):
+    title: str
+    amount: float = Field(gt=0)
+    category: str
+```
+
+The client does not send `user_id` or a User object.
+
+Updated POST endpoint:
+
+```python
+@app.post(
+    "/expenses",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ExpenseResponse
+)
+def create_exp(
+    expense: ExpenseCreate,
+    db: Session = Depends(get_db)
+):
+    user = db.get(User, 1)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+
+    new_expense = Expense(**expense.model_dump())
+    new_expense.user = user
+
+    db.add(new_expense)
+    db.commit()
+
+    return new_expense
+```
+
+### Execution Flow
+
+1. FastAPI validates the incoming expense using `ExpenseCreate`.
+2. `db.get(User, 1)` retrieves the default user.
+3. If the user does not exist, the endpoint raises HTTP 404.
+4. `Expense(**expense.model_dump())` creates a new ORM object.
+5. `new_expense.user = user` establishes the ORM relationship.
+6. `db.add(new_expense)` associates the new object with the Session.
+7. `db.commit()` persists the expense and its foreign-key relationship.
+8. The ORM object is returned and serialized through `ExpenseResponse`.
+
+### Important Concepts
+
+**Why retrieve the User in the endpoint?**
+
+The backend is responsible for determining ownership. The client should not be able to arbitrarily assign an expense to a different user by supplying an ownership field.
+
+**Why use `new_expense.user = user`?**
+
+It assigns the related User ORM object. SQLAlchemy manages the corresponding foreign-key value.
+
+**Why check for `None`?**
+
+`db.get()` returns `None` when the requested primary key does not exist. The endpoint must handle this case before attempting to associate the user.
+
+**Current limitation:** User ID `1` is hardcoded as the default user for this learning project. This is not an authentication or multi-user authorization implementation. In a production application, ownership would normally come from the authenticated user's identity.
+
+## 5. Debugging Lessons
+
+This exercise reinforced several important backend concepts:
+
+- A development database and a test database can have different schemas.
+- ORM models and actual PostgreSQL table structures must remain synchronized.
+- A non-nullable foreign key must receive a valid value before insertion.
+- SQLAlchemy relationships can manage foreign-key assignments.
+- Request models should contain client-controlled fields, not automatically include every database column.
+- Backend code should manage server-controlled ownership fields.
+- A database integrity error can be caused by application logic even when the test fixture is correct.
+- Fixing the first database error can expose a second independent issue.
+
+## 6. Final Test Result
+
+After migrating the test database, updating the fixture, and correcting the POST endpoint:
+
+```text
+16 passed
+```
+
+All 16 reported API tests passed.
+
+The expense creation test now verifies successful creation without requiring the client to supply a user field.
+
+## Day 27 Follow-up Completion Status
+
+**Completed:** Test database schema synchronization, test fixture relationship assignment, backend-managed user association, missing-user handling, and successful execution of all 16 reported tests.
+
+---
+
+# Day 28: Introduction to LLM and Neural Network Fundamentals
+
+## Learning Goals
+
+- Understand what a Large Language Model is.
+- Understand how an LLM generates text.
+- Distinguish tokenization, training, and inference.
+- Introduce parameters, weights, and bias.
+- Understand the basic calculation performed by an artificial neuron.
+
+## 1. What Is an LLM?
+
+An LLM (Large Language Model) is a neural network trained on large amounts of data to learn patterns in language and generate contextually relevant outputs.
+
+The model learns patterns from training data and uses its learned parameters to generate responses.
+
+## 2. Next-Token Prediction
+
+An LLM generates text by predicting the next token based on the context it has received.
+
+Simplified process:
+
+1. The model receives an input.
+2. It processes the available context.
+3. It predicts a probability distribution over possible next tokens.
+4. A token is selected.
+5. The selected token is added to the context.
+6. The process repeats until generation stops.
+
+This is called autoregressive generation.
+
+## 3. Tokenization
+
+Tokenization converts input text into tokens.
+
+The tokenizer maps those tokens to numerical token IDs that the model can process.
+
+Basic distinction:
+
+- Text: Human-readable input.
+- Tokens: Units produced by the tokenizer.
+- Token IDs: Numerical identifiers assigned to tokens.
+
+Neural networks operate on numerical representations rather than directly processing ordinary text characters.
+
+Token IDs and embeddings are different concepts. Token IDs identify tokens; embedding layers map those IDs to learned numerical vectors.
+
+## 4. Training vs. Inference
+
+### Training
+
+During training:
+
+- The model processes training examples.
+- It calculates predictions.
+- Its predictions are compared against expected targets.
+- Model parameters are adjusted to improve predictions.
+
+### Inference
+
+During inference:
+
+- The trained model receives new input.
+- It uses its learned parameters to calculate predictions.
+- It generates output based on the supplied context.
+
+An API request to an already trained GPT model is an example of inference, not model training.
+
+## 5. Model Parameters
+
+A parameter is a learned numerical value inside a model that influences its calculations and outputs.
+
+Introduced a simplified formula:
+
+```text
+y = w * x + b
+```
+
+Where:
+
+- `x` is the input.
+- `w` is the weight.
+- `b` is the bias.
+- `y` is the calculated output.
+
+Weights and biases are common types of model parameters.
+
+During training, the model learns suitable parameter values. During inference, it uses those learned values.
+
+### Exercise Practised
+
+Given:
+
+```text
+x = 4
+w = 2
+b = 3
+```
+
+Calculation:
+
+```text
+y = (2 * 4) + 3
+y = 11
+```
+
+When the weight changes to `5`:
+
+```text
+y = (5 * 4) + 3
+y = 23
+```
+
+The exercise demonstrated that changing a parameter can change the output.
+
+## 6. Weights
+
+A weight controls how an input contributes to a calculation.
+
+For a simplified neuron with two inputs:
+
+```text
+y = (x1 * w1) + (x2 * w2)
+```
+
+Example:
+
+```text
+x1 = 4
+x2 = 6
+
+w1 = 2
+w2 = 3
+```
+
+Calculation:
+
+```text
+y = (4 * 2) + (6 * 3)
+y = 8 + 18
+y = 26
+```
+
+When `w1` changes from `2` to `4`:
+
+```text
+y = (4 * 4) + (6 * 3)
+y = 16 + 18
+y = 34
+```
+
+### Negative Weights
+
+A negative weight produces a negative contribution in this simplified weighted-sum calculation.
+
+Example:
+
+```text
+x1 = 5
+w1 = -2
+
+x2 = 4
+w2 = 3
+```
+
+Calculation:
+
+```text
+y = (5 * -2) + (4 * 3)
+y = -10 + 12
+y = 2
+```
+
+A negative weight does not mean the input itself is negative. It means its contribution to the weighted sum is negative.
+
+## 7. Bias
+
+Bias is an additional learned parameter added to the weighted sum.
+
+Simplified formula:
+
+```text
+y = (x * w) + b
+```
+
+Example:
+
+```text
+x = 6
+w = 4
+b = 3
+```
+
+Calculation:
+
+```text
+y = (6 * 4) + 3
+y = 27
+```
+
+When bias changes to `-2`:
+
+```text
+y = (6 * 4) - 2
+y = 22
+```
+
+When the input is zero:
+
+```text
+y = (0 * 4) + 3
+y = 3
+```
+
+Bias shifts the calculated result independently of the input contribution.
+
+## 8. Basic Artificial Neuron Calculation
+
+Introduced a simplified neuron that combines multiple weighted inputs and a bias.
+
+Formula:
+
+\[
+y = \sum_{i=1}^{n}(x_iw_i)+b
+\]
+
+Where:
+
+- \(x_i\) represents an input.
+- \(w_i\) represents its corresponding weight.
+- \(b\) represents the bias.
+- \(y\) is the weighted-sum output.
+
+### Exercise 1
+
+```text
+x1 = 2, w1 = 3
+x2 = 4, w2 = 2
+bias = 1
+```
+
+Calculation:
+
+```text
+y = (2 * 3) + (4 * 2) + 1
+y = 6 + 8 + 1
+y = 15
+```
+
+### Exercise 2: Change One Weight
+
+Changed the second weight from `2` to `4`.
+
+```text
+y = (2 * 3) + (4 * 4) + 1
+y = 6 + 16 + 1
+y = 23
+```
+
+This demonstrated how changing one weight changes the contribution of its corresponding input.
+
+### Exercise 3: Multiple Inputs and Negative Weight
+
+```text
+x1 = 2, w1 = 4
+x2 = 3, w2 = -2
+x3 = 5, w3 = 1
+bias = 3
+```
+
+Calculation:
+
+```text
+y = (2 * 4) + (3 * -2) + (5 * 1) + 3
+
+y = 8 - 6 + 5 + 3
+
+y = 10
+```
+
+The exercise reinforced:
+
+- Each input is multiplied by its corresponding weight.
+- Negative weights contribute negative values.
+- The weighted contributions are added together.
+- Bias is added to the final weighted sum.
+
+## 9. Concepts to Remember
+
+- Parameters are learned numerical values in a model.
+- Weights control input contributions in a weighted calculation.
+- Bias is an additive parameter.
+- A simplified artificial neuron calculates a weighted sum and adds bias.
+- Changing weights or bias can change the output.
+- Training adjusts model parameters.
+- Inference uses learned parameters to generate predictions.
+- Token IDs and embedding vectors are separate concepts.
+
+## Day 28 Completion Status
+
+**Completed:** Introduction to LLMs, next-token prediction, tokenization, training vs. inference, parameters, weights, bias, and independent weighted-sum exercises.
+
+The basic neuron calculation is understood at an introductory level. More advanced neural network operations have not yet been covered.
+
 ## Next Session
 
-Continue SQL practice with JOINs, starting with how primary keys and foreign keys connect rows across tables. Learn one JOIN type at a time and practise writing queries independently.
+Day 29:
+
+1. Briefly revise parameters, weights, and bias.
+2. Revisit the basic neuron calculation.
+3. Introduce activation functions from first principles.
+4. Practise with small numerical examples.
+
+Do not advance to additional neural network concepts until the current fundamentals are clear.
+   

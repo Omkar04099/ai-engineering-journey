@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field, field_validator, ConfigDict
 from database.dependencies import get_db
 from sqlalchemy.orm import Session
 from sqlalchemy import select
-from database.models import Expense
+from database.models import Expense, User
 
 class ExpenseCreate(BaseModel):
     title:str
@@ -82,11 +82,29 @@ class ExpenseUpdate(BaseModel):
 
 app = FastAPI()
 
-@app.post("/expenses",status_code=status.HTTP_201_CREATED,response_model=ExpenseResponse)
-def create_exp(expense:ExpenseCreate, db:Session = Depends(get_db)):
+@app.post(
+    "/expenses",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ExpenseResponse
+)
+def create_exp(
+    expense: ExpenseCreate,
+    db: Session = Depends(get_db)
+):
+    user = db.get(User, 1)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+
     new_expense = Expense(**expense.model_dump())
+    new_expense.user = user
+
     db.add(new_expense)
     db.commit()
+
     return new_expense
     
 
