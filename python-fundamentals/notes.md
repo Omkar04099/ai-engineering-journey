@@ -4127,14 +4127,228 @@ The exercise reinforced:
 
 The basic neuron calculation is understood at an introductory level. More advanced neural network operations have not yet been covered.
 
+
+---
+
+# Day 29: Neurons and Activation Functions
+
+## Learning Goals
+
+- Revise parameters, weights, and bias.
+- Understand the calculation performed by a basic artificial neuron.
+- Understand why activation functions are needed.
+- Introduce ReLU, Sigmoid, and Tanh.
+- Distinguish a weighted sum from the final activated output.
+
+## 1. Revision: Parameters, Weights, and Bias
+
+Revisited the concepts introduced on Day 28.
+
+A **parameter** is a learned numerical value inside a model that influences its calculations and outputs.
+
+Weights and biases are common types of model parameters.
+
+Simplified neuron formula:
+
+```text
+y = (x * w) + b
+```
+
+Where:
+
+- `x` is the input.
+- `w` is the weight.
+- `b` is the bias.
+- `y` is the calculated weighted sum.
+
+Key points:
+
+- A weight controls the contribution of its corresponding input.
+- A negative weight produces a negative contribution in the simplified calculation.
+- Bias is added independently of the input contribution.
+- Training adjusts model parameters; inference uses the learned values.
+
+## 2. Revisiting the Artificial Neuron
+
+A neuron can receive multiple inputs, multiply each input by its corresponding weight, add the contributions, and include a bias.
+
+Formula:
+
+\[
+z = \sum_{i=1}^{n}(x_iw_i)+b
+\]
+
+Example:
+
+```text
+x1 = 2, w1 = 3
+x2 = 4, w2 = 2
+bias = 1
+```
+
+Calculation:
+
+```text
+z = (2 * 3) + (4 * 2) + 1
+z = 6 + 8 + 1
+z = 15
+```
+
+The weighted sum is `15`.
+
+An important distinction introduced during this lesson:
+
+- `z` represents the weighted sum before activation.
+- The activation function receives `z` and calculates the neuron's activated output.
+
+## 3. Why Activation Functions Are Needed
+
+A weighted sum alone is a linear calculation.
+
+If a neural network only stacked linear calculations without introducing a nonlinear operation, the overall computation would still be equivalent to a linear transformation.
+
+Activation functions introduce nonlinearity, allowing neural networks to learn more complex patterns and relationships.
+
+Conceptual flow:
+
+```text
+Inputs
+   |
+   v
+Multiply inputs by weights
+   |
+   v
+Add weighted contributions and bias
+   |
+   v
+Weighted sum (z)
+   |
+   v
+Activation function
+   |
+   v
+Activated output
+```
+
+General formula:
+
+\[
+a = f(z)
+\]
+
+Where:
+
+- `z` is the weighted sum.
+- `f` is the activation function.
+- `a` is the activated output.
+
+## 4. ReLU Activation Function
+
+ReLU stands for Rectified Linear Unit.
+
+Formula:
+
+\[
+f(z) = \max(0,z)
+\]
+
+Behaviour:
+
+- If the input is positive, ReLU returns the same value.
+- If the input is negative, ReLU returns zero.
+- If the input is zero, ReLU returns zero.
+
+Examples:
+
+| Input | ReLU output |
+|---:|---:|
+| 8 | 8 |
+| 3 | 3 |
+| 0 | 0 |
+| -4 | 0 |
+| -9 | 0 |
+
+ReLU is commonly used in hidden layers of neural networks.
+
+## 5. Sigmoid Activation Function
+
+Sigmoid converts an input into a value between 0 and 1.
+
+Formula:
+
+\[
+f(z) = \frac{1}{1+e^{-z}}
+\]
+
+Important behaviour:
+
+- Large positive inputs produce values close to 1.
+- Large negative inputs produce values close to 0.
+- An input of zero produces 0.5.
+- The output is strictly between 0 and 1.
+
+Sigmoid is useful when a model needs a single output interpreted as a probability, such as a binary classification score.
+
+The output should not automatically be treated as a calibrated probability without considering model training and calibration.
+
+## 6. Tanh Activation Function
+
+Tanh is the hyperbolic tangent activation function.
+
+Formula:
+
+\[
+f(z) = \tanh(z)
+\]
+
+Its output is between -1 and 1.
+
+Important behaviour:
+
+- Large positive inputs approach 1.
+- Large negative inputs approach -1.
+- An input of zero produces 0.
+
+Unlike Sigmoid, Tanh has an output range centred around zero.
+
+## 7. Comparing Activation Functions
+
+| Function | Output range | Basic behaviour |
+|---|---|---|
+| ReLU | 0 to positive infinity | Negative inputs become zero; positive inputs remain unchanged |
+| Sigmoid | 0 to 1 | Compresses inputs into a range between zero and one |
+| Tanh | -1 to 1 | Compresses inputs into a range centred around zero |
+
+The three functions behave differently even when they receive the same weighted sum.
+
+## 8. Important Concepts to Remember
+
+- A neuron first calculates a weighted sum and adds bias.
+- The weighted sum is commonly represented by `z`.
+- An activation function transforms `z` into an activated output.
+- Activation functions introduce nonlinearity.
+- ReLU removes negative values by returning zero for them.
+- Sigmoid maps values into the range (0, 1).
+- Tanh maps values into the range (-1, 1).
+- Activation functions serve different purposes; they are not interchangeable in every situation.
+
+## Day 29 Completion Status
+
+**Completed:** Revision of neuron fundamentals, weighted sums, the purpose of activation functions, ReLU, Sigmoid, Tanh, and the distinction between weighted-sum output and activated output.
+
+The concepts were introduced using simple examples and gradual explanations. Transformer architecture, attention, backpropagation, and advanced neural network operations have not yet been covered.
+
 ## Next Session
 
-Day 29:
+Day 30: Introduction to Transformer Architecture.
 
-1. Briefly revise parameters, weights, and bias.
-2. Revisit the basic neuron calculation.
-3. Introduce activation functions from first principles.
-4. Practise with small numerical examples.
+Planned learning sequence:
 
-Do not advance to additional neural network concepts until the current fundamentals are clear.
+1. Understand why Transformers were introduced.
+2. Understand the challenge of processing sequences of text.
+3. Introduce the idea of attention.
+4. Learn self-attention from first principles.
+5. Gradually build an understanding of Transformer architecture.
+
+Continue teaching one concept at a time. Explain unfamiliar terminology before exercises, and verify understanding before advancing.
    

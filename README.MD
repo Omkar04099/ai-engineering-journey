@@ -33,8 +33,8 @@ A hands-on learning journey from professional React development toward AI Engine
 
 ### Phase 3: LLM Fundamentals and Applied AI
 
-- [x] Day 28: Introduced LLM fundamentals, tokenization, next-token prediction, training vs inference, parameters, weights, bias, and basic neuron calculations
-- [ ] Day 29: Revise neuron fundamentals and begin learning activation functions
+- [x] Day 28: Introduction to LLMs, tokenization, next-token prediction, training vs. inference, parameters, weights, bias, and basic neuron calculations
+- [x] Day 29: Revised neuron fundamentals and learned activation functions, including ReLU, Sigmoid, and Tanh
 
 ## Current Database Progress
 
@@ -74,13 +74,25 @@ A hands-on learning journey from professional React development toward AI Engine
 
 ## LLM Fundamentals Progress
 
+### LLM Basics
+
 - Learned the basic purpose of a Large Language Model.
-- Understood tokenization as converting text into token IDs.
+- Understood tokenization as converting text into tokens and token IDs.
 - Learned the autoregressive next-token prediction process.
 - Distinguished model training from inference.
-- Introduced model parameters and the roles of weights and bias.
-- Practised calculating weighted sums for simple artificial neurons, including negative weights and multiple inputs.
-- Focused on understanding each concept through small exercises rather than advancing through topics too quickly.
+- Understood that inference uses learned model parameters rather than the original training dataset.
+
+### Neural Network Fundamentals
+
+- Learned what model parameters are.
+- Understood weights as values controlling input contributions in simplified neuron calculations.
+- Understood bias as an additional learned value added to the weighted sum.
+- Practised weighted-sum calculations with multiple inputs and negative weights.
+- Learned why activation functions are used after a neuron's weighted-sum calculation.
+- Introduced ReLU, Sigmoid, and Tanh.
+- Understood the distinction between a neuron's weighted sum and its activated output.
+
+The concepts are being learned progressively through small numerical examples and independent exercises. Advanced neural network operations have not yet been covered.
 
 ## Current Backend Project Structure
 
@@ -127,13 +139,22 @@ The suite covers expense CRUD operations, request validation, missing records, P
 
 ### AI Engineering
 
-- Continue LLM fundamentals from the neuron and activation-function concepts.
-- Understand neural network layers and how networks learn.
-- Progress gradually toward embeddings, attention, LLM API integration, RAG, and AI agents.
+- Continue neural network fundamentals, including how layers and neurons work together.
+- Understand how neural networks learn and adjust their parameters.
+- Learn Transformer architecture and attention mechanisms.
+- Progress gradually toward embeddings, LLM API integration, RAG, and AI agents.
 - Build practical projects as the fundamentals become clear.
 
 ## Next Learning Session
 
-Day 29: Briefly revise parameters, weights, bias, and the basic neuron calculation. Then introduce activation functions from first principles, using small examples and independent exercises.
+**Day 30: Introduction to Transformer Architecture**
+
+Planned topics:
+
+1. Why Transformers were introduced.
+2. Why processing sequences of text is challenging.
+3. Understanding the basic idea of attention.
+4. Introducing self-attention from first principles.
+5. Gradually understanding how Transformers process text.
 
 The priority is understanding the fundamentals, not rushing through the roadmap.
