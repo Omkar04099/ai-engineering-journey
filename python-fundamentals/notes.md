@@ -4338,17 +4338,239 @@ The three functions behave differently even when they receive the same weighted 
 
 The concepts were introduced using simple examples and gradual explanations. Transformer architecture, attention, backpropagation, and advanced neural network operations have not yet been covered.
 
+# Day 30: Introduction to Attention and Self-Attention
+
+## 1. Why Attention Is Useful
+
+When processing a sequence of text, a token may need information from other tokens to understand its meaning in context.
+
+For example:
+
+```text
+Priya purchased a laptop because she needed it for work.
+```
+
+The meaning of a word such as `she` depends on information elsewhere in the sentence.
+
+Attention provides a mechanism for determining which other tokens are relevant and how much information should be gathered from them.
+
+The central idea:
+
+- A token can look at other tokens in the sequence.
+- It calculates how relevant those tokens are to its current context.
+- It uses the relevance scores to combine information from them.
+
+## 2. Query, Key, and Value
+
+Self-attention uses three representations:
+
+- **Query (Q):** Represents what a token is looking for.
+- **Key (K):** Represents information used to determine how relevant a token is to a Query.
+- **Value (V):** Represents the information that a token contributes when attention is calculated.
+
+A useful mental model:
+
+| Component | Question |
+|---|---|
+| Query | What information am I looking for? |
+| Key | How relevant is my information to that Query? |
+| Value | What information do I contribute? |
+
+Each token has its own Query, Key, and Value representations.
+
+These representations are generated from token representations using learned transformations. The detailed matrix calculations for generating Q, K, and V have not yet been covered.
+
+## 3. Attention Scores Using Query and Key
+
+The Query and Key are compared to calculate an attention score.
+
+A common operation is the dot product:
+
+\[
+\text{score}(Q,K)=Q\cdot K
+\]
+
+The dot product gives a numerical score indicating how strongly the Query matches the Key.
+
+For example, consider:
+
+\[
+Q=[1,2]
+\]
+
+\[
+K=[3,4]
+\]
+
+The dot product is:
+
+\[
+(1\times3)+(2\times4)=11
+\]
+
+The resulting score is 11.
+
+A higher score generally indicates stronger relevance within this attention calculation.
+
+At this stage, the score is not yet an attention weight.
+
+## 4. Softmax: Converting Scores into Attention Weights
+
+Attention scores are converted into normalized weights using Softmax.
+
+Softmax converts a collection of numerical scores into values that:
+
+- Are between 0 and 1.
+- Add up to 1.
+- Give relatively higher weights to higher scores.
+
+For example, suppose the scores are:
+
+```text
+[2.0, 1.0, 0.5]
+```
+
+After applying Softmax, the approximate weights are:
+
+```text
+[0.629, 0.231, 0.140]
+```
+
+Their sum is approximately:
+
+```text
+0.629 + 0.231 + 0.140 = 1.000
+```
+
+These weights represent how strongly each corresponding Value contributes to the final result.
+
+Important distinction:
+
+- Attention scores measure Query-Key compatibility.
+- Attention weights are the normalized scores produced by Softmax.
+
+## 5. Weighted Sum of Values
+
+Once attention weights are available, they are used to combine the corresponding Values.
+
+The general idea is:
+
+\[
+\text{Output}=\sum_i \alpha_i V_i
+\]
+
+Where:
+
+- \(\alpha_i\) is the attention weight for a token.
+- \(V_i\) is that token's Value.
+- The output is the weighted combination of the Values.
+
+Example:
+
+Suppose three tokens have these attention weights:
+
+| Token | Attention weight | Value |
+|---|---:|---:|
+| Priya | 0.7 | 10 |
+| purchased | 0.2 | 20 |
+| laptop | 0.1 | 30 |
+
+The weighted sum is:
+
+\[
+(0.7\times10)+(0.2\times20)+(0.1\times30)
+\]
+
+\[
+=7+4+3
+\]
+
+\[
+=14
+\]
+
+The output is 14.
+
+The purpose is to let information from multiple relevant tokens contribute proportionally instead of selecting only one token.
+
+For vector-valued Values, the same operation is performed component by component.
+
+## 6. The Self-Attention Process
+
+The basic process learned during this session:
+
+```text
+Input token representations
+          |
+          v
+    Create Q, K, V
+          |
+          v
+Compare Query with Keys
+          |
+          v
+Calculate attention scores
+          |
+          v
+Apply Softmax
+          |
+          v
+Obtain attention weights
+          |
+          v
+Multiply weights by Values
+          |
+          v
+Combine the weighted Values
+          |
+          v
+Contextual representation
+```
+
+Each token can perform this process using its own Query.
+
+The resulting representation contains information gathered from other tokens according to the calculated attention weights.
+
+## 7. Important Concepts to Remember
+
+- Query represents what information a token is looking for.
+- Key is used to calculate relevance to a Query.
+- Value contains the information contributed by a token.
+- Dot product is used to calculate Query-Key scores.
+- Attention scores are not the same as attention weights.
+- Softmax converts scores into normalized attention weights.
+- Attention weights determine the contribution of each Value.
+- A weighted sum combines information from multiple Values.
+- The resulting representation is contextual because it incorporates information from other tokens.
+
+## 8. What Has Not Been Covered Yet
+
+The following concepts remain for subsequent sessions:
+
+- Scaled dot-product attention and the purpose of dividing scores by \(\sqrt{d_k}\).
+- Multi-head attention.
+- Positional encoding and positional information.
+- How attention fits into the complete Transformer architecture.
+- The detailed matrix operations used to generate Queries, Keys, and Values.
+
+These topics should be introduced gradually, after the basic self-attention calculation is understood.
+
+## Day 30 Completion Status
+
+**Completed:** Introduction to attention and self-attention, Query-Key-Value concepts, dot-product attention scores, Softmax normalization, attention weights, and weighted Value aggregation.
+
+The session focused on understanding the purpose and flow of self-attention rather than rushing through the full Transformer architecture.
+
 ## Next Session
 
-Day 30: Introduction to Transformer Architecture.
+**Day 31: Scaled Dot-Product Attention**
 
 Planned learning sequence:
 
-1. Understand why Transformers were introduced.
-2. Understand the challenge of processing sequences of text.
-3. Introduce the idea of attention.
-4. Learn self-attention from first principles.
-5. Gradually build an understanding of Transformer architecture.
+1. Briefly revise the self-attention process.
+2. Understand why attention scores are scaled.
+3. Introduce the Key dimension \(d_k\).
+4. Understand division by \(\sqrt{d_k}\).
+5. Practise a small numerical example.
 
-Continue teaching one concept at a time. Explain unfamiliar terminology before exercises, and verify understanding before advancing.
-   
+Continue with one concept at a time. Explain unfamiliar terminology before exercises and verify understanding before advancing.

@@ -35,6 +35,7 @@ A hands-on learning journey from professional React development toward AI Engine
 
 - [x] Day 28: Introduction to LLMs, tokenization, next-token prediction, training vs. inference, parameters, weights, bias, and basic neuron calculations
 - [x] Day 29: Revised neuron fundamentals and learned activation functions, including ReLU, Sigmoid, and Tanh
+- [x] Day 30: Learned self-attention fundamentals, including Queries, Keys, Values, attention scores, Softmax, and weighted Value aggregation
 
 ## Current Database Progress
 
@@ -92,7 +93,20 @@ A hands-on learning journey from professional React development toward AI Engine
 - Introduced ReLU, Sigmoid, and Tanh.
 - Understood the distinction between a neuron's weighted sum and its activated output.
 
-The concepts are being learned progressively through small numerical examples and independent exercises. Advanced neural network operations have not yet been covered.
+### Attention and Self-Attention Fundamentals
+
+- Learned why a token's representation can benefit from information from other tokens in the same sequence.
+- Introduced the Query (Q), Key (K), and Value (V) concepts.
+- Understood Query as the representation used to look for relevant information.
+- Understood Key as the representation used to calculate relevance to a Query.
+- Understood Value as the information contributed by a token.
+- Learned that Query-Key dot products produce attention scores.
+- Understood Softmax as the operation that converts scores into normalized attention weights.
+- Learned that attention weights determine how strongly each Value contributes to the final result.
+- Practised combining Values through a weighted sum.
+- Understood that the resulting representation incorporates contextual information from multiple tokens.
+
+The self-attention concepts were introduced through small numerical and language examples. Scaled dot-product attention, multi-head attention, positional encoding, and the complete Transformer architecture have not yet been covered.
 
 ## Current Backend Project Structure
 
@@ -139,22 +153,22 @@ The suite covers expense CRUD operations, request validation, missing records, P
 
 ### AI Engineering
 
-- Continue neural network fundamentals, including how layers and neurons work together.
-- Understand how neural networks learn and adjust their parameters.
-- Learn Transformer architecture and attention mechanisms.
+- Continue learning attention and Transformer fundamentals.
+- Understand scaled dot-product attention and why scaling is needed.
+- Learn multi-head attention and positional encoding.
+- Understand how the Transformer architecture combines its components.
 - Progress gradually toward embeddings, LLM API integration, RAG, and AI agents.
 - Build practical projects as the fundamentals become clear.
 
 ## Next Learning Session
 
-**Day 30: Introduction to Transformer Architecture**
+**Day 31: Deepening Self-Attention and Transformer Fundamentals**
 
-Planned topics:
+Planned learning sequence:
 
-1. Why Transformers were introduced.
-2. Why processing sequences of text is challenging.
-3. Understanding the basic idea of attention.
-4. Introducing self-attention from first principles.
-5. Gradually understanding how Transformers process text.
+1. Briefly revise Query, Key, Value, attention scores, Softmax, and weighted aggregation.
+2. Understand why scaled dot-product attention divides scores by the square root of the Key dimension.
+3. Practise the calculation with a small example.
+4. Introduce multi-head attention only after the scaling concept is clear.
 
 The priority is understanding the fundamentals, not rushing through the roadmap.
