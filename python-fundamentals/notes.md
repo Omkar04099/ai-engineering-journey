@@ -4574,3 +4574,266 @@ Planned learning sequence:
 5. Practise a small numerical example.
 
 Continue with one concept at a time. Explain unfamiliar terminology before exercises and verify understanding before advancing.
+
+# Day 31: Scaled Dot-Product Attention
+
+## 1. Why Attention Scores Are Scaled
+
+The dot product between a Query and a Key can become large as the vector dimension increases. Very large differences between attention scores can make Softmax produce an extremely concentrated distribution, where one token receives nearly all the attention weight.
+
+Scaled dot-product attention reduces the magnitude of the raw scores before applying Softmax.
+
+## 2. The Scaling Formula
+
+\[
+\text{Scaled Score}=\frac{Q\cdot K}{\sqrt{d_k}}
+\]
+
+Where:
+
+- \(Q\) is the Query vector.
+- \(K\) is the Key vector.
+- \(Q\cdot K\) is their dot product.
+- \(d_k\) is the number of components in the Key vector.
+- \(\sqrt{d_k}\) is the scaling factor.
+
+The division helps keep score magnitudes more controlled as the Key dimension grows. Under the usual simplifying assumptions, dot-product variance grows with the dimension, so dividing by its square root helps stabilize the score variance and avoid overly saturated Softmax outputs.
+
+## 3. Numerical Practice
+
+Examples completed:
+
+| Key dimension \(d_k\) | Scaling factor \(\sqrt{d_k}\) | Raw score | Scaled score |
+|---:|---:|---:|---:|
+| 9 | 3 | 36 | 12 |
+| 16 | 4 | 48 | 12 |
+| 64 | 8 | 48 | 6 |
+| 100 | 10 | 100 | 10 |
+
+The standard formula divides by \(\sqrt{d_k}\), not by \(d_k\).
+
+## 4. End-to-End Scaled Attention Exercise
+
+Given:
+
+\[
+Q=[1,2,3,4]
+\]
+
+Keys:
+
+\[
+K_1=[2,1,0,1],\quad
+K_2=[1,0,2,1],\quad
+K_3=[0,1,1,2]
+\]
+
+The raw dot-product scores are:
+
+```text
+[8, 11, 13]
+```
+
+There are four components in each Key, so:
+
+\[
+d_k=4,\quad \sqrt{d_k}=2
+\]
+
+Scaled scores:
+
+```text
+[4, 5.5, 6.5]
+```
+
+Approximate Softmax weights:
+
+```text
+[0.0566, 0.2537, 0.6897]
+```
+
+Values:
+
+\[
+V_1=[2,4],\quad V_2=[4,2],\quad V_3=[6,8]
+\]
+
+The weighted Value aggregation is approximately:
+
+\[
+O=0.0566V_1+0.2537V_2+0.6897V_3
+\]
+
+\[
+O\approx[5.2662,\ 6.2514]
+\]
+
+This exercise covered the complete scaled dot-product attention pipeline: dot products, scaling, Softmax, and weighted Value aggregation.
+
+## 5. Numerical Stability Note
+
+A numerically stable Softmax implementation can subtract the maximum score from every score before exponentiation. This does not change the resulting Softmax probabilities, but helps avoid unnecessarily large exponentials.
+
+## 6. Important Concepts to Remember
+
+- Raw Query-Key dot products are attention scores.
+- Divide each score by \(\sqrt{d_k}\) before Softmax.
+- \(d_k\) is the Key vector dimension, not the number of tokens.
+- Softmax converts the scaled scores into normalized attention weights.
+- The weights combine the corresponding Value vectors.
+- Scaling helps prevent Softmax from becoming excessively concentrated as dimensions grow.
+
+## Day 31 Completion Status
+
+**Completed:** Scaled dot-product attention, the meaning of \(d_k\), the reason for scaling by \(\sqrt{d_k}\), Softmax behaviour, numerical stability, and an end-to-end numerical exercise.
+
+---
+
+# Day 32: Multi-Head Attention
+
+## 1. Why Use Multiple Attention Heads?
+
+A single attention operation calculates one attention pattern for a given set of Query, Key, and Value projections.
+
+Multi-head attention runs several attention operations in parallel. Each head has its own learned Query, Key, and Value projections, allowing the model to learn different ways of relating tokens.
+
+Different heads may learn different attention patterns. For example, in a sentence, some heads may respond to nearby words while others may learn longer-range relationships. These are possibilities, not fixed jobs assigned to individual heads.
+
+## 2. Head Dimensions
+
+The model representation has a dimension called `d_model`.
+
+In the standard equal-sized-head setup:
+
+\[
+d_k=d_v=\frac{d_{model}}{h}
+\]
+
+Where:
+
+- \(d_{model}\) is the model dimension.
+- \(h\) is the number of attention heads.
+- Each head operates on a smaller per-head dimension.
+
+Examples:
+
+| Model dimension | Number of heads | Dimension per head |
+|---:|---:|---:|
+| 12 | 3 | 4 |
+| 16 | 4 | 4 |
+| 8 | 4 | 2 |
+
+For example, four heads that each produce a 2-dimensional output produce an 8-dimensional concatenated result.
+
+## 3. Concatenating Head Outputs
+
+Each head independently calculates an attention output. The head outputs are concatenated (joined end-to-end) along their feature dimensions.
+
+Example:
+
+```text
+Head 1: [2, 4]
+Head 2: [1, 3]
+Head 3: [5, 7]
+Head 4: [6, 8]
+
+Concatenated:
+[2, 4, 1, 3, 5, 7, 6, 8]
+```
+
+The resulting vector has 8 dimensions.
+
+Concatenation is not element-wise addition or averaging. It preserves the values from each head and joins their dimensions.
+
+## 4. Output Projection
+
+After concatenation, the combined vector is passed through a learned output projection, commonly represented by \(W^O\).
+
+For a row-vector representation:
+
+\[
+O=HW^O
+\]
+
+The projection mixes information from the different head outputs and maps the concatenated representation to the required output dimension. In the standard Transformer setup, this normally returns the representation to `d_model`.
+
+### Matrix Dimension Example
+
+Let the concatenated vector be:
+
+\[
+H=[4,2,3,1]
+\]
+
+And let the projection matrix be:
+
+\[
+W^O=
+\begin{bmatrix}
+1&2\\
+3&1\\
+0&2\\
+2&3
+\end{bmatrix}
+\]
+
+The matrix dimensions are:
+
+```text
+H:   1 × 4
+W:   4 × 2
+O:   1 × 2
+```
+
+Multiplication gives:
+
+\[
+O=HW^O=[12,19]
+\]
+
+The number of output columns is the number of columns in the projection matrix. Changing the projection matrix from 4 × 2 to 4 × 5 would produce a 1 × 5 output, provided the inner dimensions still match.
+
+The projection matrix contains learned parameters in a real Transformer; the small values above were chosen only for arithmetic practice.
+
+## 5. Multi-Head Attention Flow
+
+```text
+Input token representations
+          |
+          v
+Separate learned Q, K, V projections
+          |
+          v
+Split into multiple attention heads
+          |
+          v
+Each head performs scaled dot-product attention
+          |
+          v
+Head outputs
+          |
+          v
+Concatenate head outputs
+          |
+          v
+Apply learned output projection (W^O)
+          |
+          v
+Final multi-head attention output
+```
+
+## 6. Important Concepts to Remember
+
+- Multi-head attention performs several attention operations in parallel.
+- Each head has its own learned Q, K, and V projections.
+- Heads can learn different attention patterns; their roles are not manually assigned.
+- Per-head dimensions are commonly \(d_{model}/h\) when dimensions are evenly divided.
+- Head outputs are concatenated, not added or averaged.
+- The output projection \(W^O\) mixes information from the concatenated heads.
+- Matrix multiplication dimensions must align: the columns of the first matrix must equal the rows of the second.
+
+## Day 32 Completion Status
+
+**Completed:** The purpose of multi-head attention, per-head dimensions, parallel attention heads, concatenation, the output projection, and matrix-dimension reasoning. Numerical exercises included calculating head dimensions, concatenating head outputs, and multiplying a concatenated vector by an output projection matrix.
+
+The goal was to understand the data flow and dimensions, not to derive or implement a complete Transformer from scratch.

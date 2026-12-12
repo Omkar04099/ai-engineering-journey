@@ -33,9 +33,11 @@ A hands-on learning journey from professional React development toward AI Engine
 
 ### Phase 3: LLM Fundamentals and Applied AI
 
-- [x] Day 28: Introduction to LLMs, tokenization, next-token prediction, training vs. inference, parameters, weights, bias, and basic neuron calculations
-- [x] Day 29: Revised neuron fundamentals and learned activation functions, including ReLU, Sigmoid, and Tanh
-- [x] Day 30: Learned self-attention fundamentals, including Queries, Keys, Values, attention scores, Softmax, and weighted Value aggregation
+- [x] Day 28: LLM basics, tokenization, next-token prediction, training vs. inference, parameters, weights, bias, and basic neuron calculations
+- [x] Day 29: Neuron fundamentals and activation functions: ReLU, Sigmoid, and Tanh
+- [x] Day 30: Self-attention fundamentals: Queries, Keys, Values, attention scores, Softmax, and weighted Value aggregation
+- [x] Day 31: Scaled dot-product attention, the role of the Key dimension, Softmax behaviour, and numerical stability
+- [x] Day 32: Multi-head attention, per-head dimensions, concatenation, output projection, and matrix-dimension practice
 
 ## Current Database Progress
 
@@ -77,36 +79,47 @@ A hands-on learning journey from professional React development toward AI Engine
 
 ### LLM Basics
 
-- Learned the basic purpose of a Large Language Model.
-- Understood tokenization as converting text into tokens and token IDs.
-- Learned the autoregressive next-token prediction process.
+- Learned what a Large Language Model is and how it generates text through autoregressive next-token prediction.
+- Understood tokenization, tokens, and token IDs.
 - Distinguished model training from inference.
-- Understood that inference uses learned model parameters rather than the original training dataset.
+- Understood model parameters, weights, and bias.
 
 ### Neural Network Fundamentals
 
-- Learned what model parameters are.
-- Understood weights as values controlling input contributions in simplified neuron calculations.
-- Understood bias as an additional learned value added to the weighted sum.
-- Practised weighted-sum calculations with multiple inputs and negative weights.
-- Learned why activation functions are used after a neuron's weighted-sum calculation.
-- Introduced ReLU, Sigmoid, and Tanh.
-- Understood the distinction between a neuron's weighted sum and its activated output.
+- Practised weighted-sum calculations using multiple inputs and weights.
+- Learned why activation functions introduce nonlinearity.
+- Studied ReLU, Sigmoid, and Tanh, including their output ranges and behaviour.
 
-### Attention and Self-Attention Fundamentals
+### Attention and Self-Attention
 
-- Learned why a token's representation can benefit from information from other tokens in the same sequence.
-- Introduced the Query (Q), Key (K), and Value (V) concepts.
-- Understood Query as the representation used to look for relevant information.
-- Understood Key as the representation used to calculate relevance to a Query.
-- Understood Value as the information contributed by a token.
-- Learned that Query-Key dot products produce attention scores.
-- Understood Softmax as the operation that converts scores into normalized attention weights.
-- Learned that attention weights determine how strongly each Value contributes to the final result.
-- Practised combining Values through a weighted sum.
-- Understood that the resulting representation incorporates contextual information from multiple tokens.
+- Learned why a token can use information from other tokens in the same sequence.
+- Understood Query (Q), Key (K), and Value (V) representations.
+- Learned how Query-Key dot products produce attention scores.
+- Understood how Softmax converts scores into normalized attention weights.
+- Practised weighted aggregation of Value vectors to produce contextual representations.
 
-The self-attention concepts were introduced through small numerical and language examples. Scaled dot-product attention, multi-head attention, positional encoding, and the complete Transformer architecture have not yet been covered.
+### Scaled Dot-Product Attention
+
+- Learned the formula:
+
+  \[
+  \text{Attention}(Q,K,V)=
+  \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V
+  \]
+
+- Understood \(d_k\) as the Key dimension.
+- Learned why dividing by \(\sqrt{d_k}\) helps control score magnitudes and avoid excessively concentrated Softmax distributions.
+- Practised the full numerical sequence: dot products, scaling, Softmax, and weighted Value aggregation.
+- Introduced the numerical-stability technique of subtracting the maximum score before applying Softmax.
+
+### Multi-Head Attention
+
+- Learned that multiple attention heads operate in parallel using separate learned Query, Key, and Value projections.
+- Understood that heads can learn different attention patterns; their roles are not manually assigned.
+- Practised calculating per-head dimensions using `d_model / number_of_heads`.
+- Learned that head outputs are concatenated rather than added or averaged.
+- Understood the role of the learned output projection \(W^O\), which mixes information from the concatenated heads.
+- Practised concatenation and matrix multiplication, including checking compatible matrix dimensions.
 
 ## Current Backend Project Structure
 
@@ -153,22 +166,22 @@ The suite covers expense CRUD operations, request validation, missing records, P
 
 ### AI Engineering
 
-- Continue learning attention and Transformer fundamentals.
-- Understand scaled dot-product attention and why scaling is needed.
-- Learn multi-head attention and positional encoding.
-- Understand how the Transformer architecture combines its components.
-- Progress gradually toward embeddings, LLM API integration, RAG, and AI agents.
+- Learn positional information and why Transformers need information about token order.
+- Understand the main components of the Transformer architecture at a practical conceptual level.
+- Move toward LLM API integration, structured outputs, streaming, and tool/function calling.
+- Then study embeddings, vector search, and Retrieval-Augmented Generation (RAG).
+- Progress to AI agents, workflow orchestration, evaluation, and production deployment.
 - Build practical projects as the fundamentals become clear.
 
 ## Next Learning Session
 
-**Day 31: Deepening Self-Attention and Transformer Fundamentals**
+**Day 33: Positional Information in Transformers**
 
 Planned learning sequence:
 
-1. Briefly revise Query, Key, Value, attention scores, Softmax, and weighted aggregation.
-2. Understand why scaled dot-product attention divides scores by the square root of the Key dimension.
-3. Practise the calculation with a small example.
-4. Introduce multi-head attention only after the scaling concept is clear.
+1. Understand the problem: self-attention alone does not inherently encode token order.
+2. Learn how positional information is added to token representations.
+3. Understand the purpose of positional encodings/embeddings at a conceptual level.
+4. Work through a small example and verify understanding before moving on.
 
 The priority is understanding the fundamentals, not rushing through the roadmap.
